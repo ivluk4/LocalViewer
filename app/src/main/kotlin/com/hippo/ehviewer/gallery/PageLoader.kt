@@ -858,24 +858,9 @@ abstract class PageLoader(
     @Volatile
     private var lastPersistedPage = Int.MIN_VALUE
 
-    private fun schedulePersistProgress() {
-        if (info == null) return
-        debouncePersistJob?.cancel()
-        debouncePersistJob = progressScope.launch {
-            delay(PERSIST_DEBOUNCE_MS)
-            persistProgressNow()
-        }
-    }
+    private fun schedulePersistProgress() = Unit
 
-    private suspend fun persistProgressNow() {
-        val gallery = info ?: return
-        val page = startPage
-        persistMutex.mutexWithLock {
-            if (page == lastPersistedPage) return
-            runCatching { EhDB.putReadProgress(gallery, page) }
-                .onSuccess { lastPersistedPage = page }
-        }
-    }
+    private suspend fun persistProgressNow() = Unit
 
     abstract override val title: String
 

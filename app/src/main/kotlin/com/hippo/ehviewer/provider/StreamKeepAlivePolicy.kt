@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Process
 import com.ehviewer.core.util.logcat
 import com.hippo.ehviewer.Settings
-import com.hippo.ehviewer.library.MediaStoreWatch
 import com.hippo.ehviewer.smb.SmbGateway
 import com.hippo.ehviewer.ui.main.HttpShare
 import com.hippo.ehviewer.webdav.WebDavClient
@@ -170,7 +169,7 @@ object StreamKeepAlivePolicy {
 
     fun onScreenOff() {
         logcat("StreamKeepAlive") { "screen_off before: ${runtimeSnapshot()}" }
-        if (isPlaying() || taskHoldsFgs() || com.hippo.ehviewer.ui.music.MusicPlaybackService.networkPlayback) {
+        if (isPlaying() || taskHoldsFgs()) {
             // Background playback or a folder task: leave the live SMB/WebDAV handle alone.
             logcat("StreamKeepAlive") { "screen_off: transfer — sticky kept" }
         } else {
@@ -223,9 +222,6 @@ object StreamKeepAlivePolicy {
     fun shutdownAndKillProcess(reason: String) {
         if (!processExiting.compareAndSet(false, true)) return
         logcat("StreamKeepAlive") { "shutdownAndKillProcess ($reason) ${runtimeSnapshot()}" }
-        // Drop a leftover MediaStore content job. The next library visit catch-up
-        // applies rows missed while the process was dead.
-        runCatching { MediaStoreWatch.onTaskRemoved() }
         runCatching { StreamKeepAliveService.stop(appCtx) }
         runCatching { ExternalHttpStreamServer.shutdown(reason) }
         runCatching { StreamDocumentRegistry.clearAll(reason) }

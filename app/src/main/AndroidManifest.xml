@@ -340,12 +340,6 @@
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:theme="@style/AppTheme.VideoPlayer" />
-        <activity
-            android:name=".ui.PdfReaderActivity"
-            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboardHidden"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:theme="@style/AppTheme" />
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
@@ -376,15 +370,6 @@
             android:name="com.hippo.ehviewer.provider.StreamKeepAliveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <service
-            android:name="com.hippo.ehviewer.ui.music.MusicPlaybackService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
-        <!-- Cancels a content-trigger job left by an older build. Live updates do not schedule it. -->
-        <service
-            android:name=".library.MediaStoreWatchJobService"
-            android:exported="true"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

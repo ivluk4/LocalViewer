@@ -90,21 +90,13 @@ import com.hippo.ehviewer.gallery.NavigationKind
 import com.hippo.ehviewer.gallery.Page
 import com.hippo.ehviewer.gallery.PageLoader
 import com.hippo.ehviewer.gallery.PageStatus
-import com.hippo.ehviewer.gallery.PasswdProvider
 import com.hippo.ehviewer.gallery.ReaderNavigation
 import com.hippo.ehviewer.gallery.ReaderSession
 import com.hippo.ehviewer.gallery.status
 import com.hippo.ehviewer.gallery.unblock
-import com.hippo.ehviewer.gallery.useArchivePageLoader
-import com.hippo.ehviewer.gallery.useDocumentExtractPageLoader
 import com.hippo.ehviewer.gallery.useFolderPageLoader
-import com.hippo.ehviewer.gallery.useLocalDocumentExtractPageLoader
 import com.hippo.ehviewer.gallery.useSmbFolderPageLoader
-import com.hippo.ehviewer.gallery.useSolidExtractPageLoader
-import com.hippo.ehviewer.gallery.useStreamArchivePageLoader
-import com.hippo.ehviewer.gallery.useTarChunkPageLoader
 import com.hippo.ehviewer.gallery.useWebDavFolderPageLoader
-import com.hippo.ehviewer.gallery.useZipFolderPageLoader
 import com.hippo.ehviewer.image.hdr.ReaderToneMapper
 import com.hippo.ehviewer.image.hdr.StillExportTarget
 import com.hippo.ehviewer.image.hdr.isStillExportFileName
@@ -115,20 +107,9 @@ import com.hippo.ehviewer.library.LocalHistory
 import com.hippo.ehviewer.library.MediaStoreFs
 import com.hippo.ehviewer.library.ReaderImageList
 import com.hippo.ehviewer.library.TransferFile
-import com.hippo.ehviewer.library.ZipAsDirListing
-import com.hippo.ehviewer.library.ZipPaths
-import com.hippo.ehviewer.library.document.MobiImageEngine
-import com.hippo.ehviewer.library.isDocumentFileName
-import com.hippo.ehviewer.library.isEpubFileName
-import com.hippo.ehviewer.library.isMobiContainerFileName
-import com.hippo.ehviewer.library.isSolidArchiveFileName
-import com.hippo.ehviewer.library.isTarArchiveFileName
-import com.hippo.ehviewer.library.isZipArchiveFileName
-import com.hippo.ehviewer.smb.SmbArchiveByteSource
 import com.hippo.ehviewer.smb.SmbPasswordStore
 import com.hippo.ehviewer.smb.SmbRepository
 import com.hippo.ehviewer.ui.MainActivity
-import com.hippo.ehviewer.ui.OpenPdfBySettings
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.destinations.ReaderScreenDestination
 import com.hippo.ehviewer.ui.main.GalleryGridDefaults
@@ -354,29 +335,7 @@ fun AnimatedVisibilityScope.ReaderScreen(args: ReaderScreenArgs, navigator: Dest
     }
 
     val context = LocalContext.current
-    var forceGallery by remember(args) { mutableStateOf(false) }
-    if (OpenPdfBySettings.shouldRedirect(args) && !forceGallery) {
-        LaunchedEffect(args) {
-            val outcome = runCatching { OpenPdfBySettings.open(context, args) }
-                .getOrElse { e ->
-                    snackbar(
-                        context.getString(
-                            R.string.pdf_reader_open_failed,
-                            e.message ?: e.toString(),
-                        ),
-                    )
-                    navigator.popBackStack()
-                    return@LaunchedEffect
-                }
-            when (outcome) {
-                is OpenPdfBySettings.Outcome.Gallery -> forceGallery = true
-                OpenPdfBySettings.Outcome.Handled -> navigator.popBackStack()
-            }
-        }
-        Background(bgColor) {
-            CircularWavyProgressIndicator()
-        }
-    } else {
+    run {
         Await(
             block = asyncInVM(args) { alive ->
                 suspendCancellableCoroutine { cont ->
@@ -995,36 +954,11 @@ fun ReaderScreen(pageLoader: ReaderSession, info: BaseGalleryInfo?, args: Reader
                 }
             }
         }
-        // Stop this archive extract before replace so the next reader can
-        // preempt ArchiveAccess without waiting on solid decompress.
-        if (OpenPdfBySettings.shouldRedirect(sibling)) {
-            val outcome = runCatching { OpenPdfBySettings.open(activity, sibling) }
-                .getOrElse { e ->
-                    snackbar(
-                        activity.getString(
-                            R.string.pdf_reader_open_failed,
-                            e.message ?: e.toString(),
-                        ),
-                    )
-                    return
-                }
-            runCatching { pageLoader.close() }
-            when (outcome) {
-                is OpenPdfBySettings.Outcome.Gallery -> {
-                    nav.navigate(ReaderScreenDestination(outcome.args)) {
-                        launchSingleTop = true
-                        popUpTo(ReaderScreenDestination) { inclusive = true }
-                    }
-                }
-                OpenPdfBySettings.Outcome.Handled -> nav.popBackStack()
-            }
-        } else {
-            runCatching { pageLoader.close() }
-            nav.navigate(ReaderScreenDestination(sibling)) {
-                launchSingleTop = true
-                popUpTo(ReaderScreenDestination) {
-                    inclusive = true
-                }
+        runCatching { pageLoader.close() }
+        nav.navigate(ReaderScreenDestination(sibling)) {
+            launchSingleTop = true
+            popUpTo(ReaderScreenDestination) {
+                inclusive = true
             }
         }
     }
@@ -1524,132 +1458,37 @@ suspend inline fun <T> usePageLoader(args: ReaderScreenArgs, crossinline block: 
     }
     is ReaderScreenArgs.LocalFolder -> {
         val info = args.info
-        val page = when {
-            args.page != -1 -> args.page
-            info != null -> EhDB.getReadProgress(info.gid)
-            else -> 0
-        }
+        val page = args.page.coerceAtLeast(0)
         val path = args.path.toPath()
-        val zipfile = ZipPaths.parseGallery(args.path)
-        val zipPasswd: PasswdProvider = { invalidator ->
-            awaitArchivePassword(
-                onUserDismiss = { nav.popBackStack() },
-                invalidator = invalidator,
-            )
+        val names = args.imageNames.ifEmpty {
+            FolderGalleryIndex.loadLocalForReader(info)
+                ?: MediaStoreFs.imageFileNames(path).orEmpty()
         }
-        when {
-            zipfile != null -> {
-                val (zipAbs, inner) = zipfile
-                useArchivePageLoader(
-                    zipAbs.toPath(),
-                    info = info,
-                    startPage = page,
-                    memberPrefix = inner,
-                    passwdProvider = zipPasswd,
-                    block = block,
-                )
-            }
-            Settings.browseZipAsDir.value && isZipArchiveFileName(path.name) ->
-                useArchivePageLoader(
-                    path,
-                    info = info,
-                    startPage = page,
-                    passwdProvider = zipPasswd,
-                    block = block,
-                )
-            else -> {
-                val names = args.imageNames.ifEmpty {
-                    FolderGalleryIndex.loadLocalForReader(info)
-                        ?: MediaStoreFs.imageFileNames(path)
-                            .orEmpty()
-                }
-                useFolderPageLoader(
-                    dir = path,
-                    info = info,
-                    startPage = page,
-                    imageNames = names,
-                    block = block,
-                )
-            }
-        }
-    }
-    is ReaderScreenArgs.LocalZipFolder -> {
-        val info = args.info
-        if (info != null) LocalHistory.ensureGalleryForProgress(info)
-        val page = when {
-            args.page != -1 -> args.page
-            info != null -> EhDB.getReadProgress(info.gid)
-            else -> 0
-        }
-        // On-device zip: mmap + extractToByteBuffer (EhViewer direct access), not
-        // extract-to-cache. Network zip-as-dir still uses [useZipFolderPageLoader].
-        useArchivePageLoader(
-            args.zipPath.toPath(),
+        useFolderPageLoader(
+            dir = path,
             info = info,
             startPage = page,
-            memberPrefix = args.innerRel,
-            imageNames = args.imageNames,
-            passwdProvider = { invalidator ->
-                awaitArchivePassword(
-                    onUserDismiss = { nav.popBackStack() },
-                    invalidator = invalidator,
-                )
-            },
+            imageNames = names,
             block = block,
         )
     }
     is ReaderScreenArgs.SmbFolder -> {
         val source = requireNotNull(SmbRepository.load(args.sourceId)) { "SMB source not found" }
         val info = args.info
-        val page = when {
-            args.page != -1 -> args.page
-            info != null -> EhDB.getReadProgress(info.gid)
-            else -> 0
-        }
+        val page = args.page.coerceAtLeast(0)
         val names = args.imageNames.ifEmpty {
-            // Complete folder index first (same as offline folder open); live list only if missing.
             com.hippo.ehviewer.smb.SmbGateway.listImageFileNames(
                 source,
                 com.hippo.ehviewer.smb.SmbPasswordStore.get(source.id),
                 args.remoteDir,
             )
         }
-        val zipSplit = if (Settings.browseZipAsDir.value) {
-            ZipAsDirListing.splitZipBrowsePath(args.remoteDir)
-        } else {
-            null
-        }
-        if (zipSplit != null) {
-            val (zipRel, inner) = zipSplit
-            useZipFolderPageLoader(
-                zipPath = "smb:${source.id}:$zipRel",
-                innerRel = inner,
-                imageNames = names,
-                info = info,
-                startPage = page,
-                openSource = {
-                    SmbArchiveByteSource(
-                        source,
-                        SmbPasswordStore.get(source.id),
-                        zipRel,
-                        pipeline = false,
-                        yieldable = false,
-                    )
-                },
-                block = block,
-            )
-        } else {
-            useSmbFolderPageLoader(source, args.remoteDir, names, info, page, block)
-        }
+        useSmbFolderPageLoader(source, args.remoteDir, names, info, page, block)
     }
     is ReaderScreenArgs.WebDavFolder -> {
         val source = requireNotNull(WebDavRepository.load(args.sourceId)) { "WebDAV source not found" }
         val info = args.info
-        val page = when {
-            args.page != -1 -> args.page
-            info != null -> EhDB.getReadProgress(info.gid)
-            else -> 0
-        }
+        val page = args.page.coerceAtLeast(0)
         val names = args.imageNames.ifEmpty {
             WebDavGateway.listImageFileNames(
                 source,
@@ -1657,296 +1496,13 @@ suspend inline fun <T> usePageLoader(args: ReaderScreenArgs, crossinline block: 
                 args.remoteDir,
             )
         }
-        val zipSplit = if (Settings.browseZipAsDir.value) {
-            ZipAsDirListing.splitZipBrowsePath(args.remoteDir)
-        } else {
-            null
-        }
-        if (zipSplit != null) {
-            val (zipRel, inner) = zipSplit
-            useZipFolderPageLoader(
-                zipPath = "webdav:${source.id}:$zipRel",
-                innerRel = inner,
-                imageNames = names,
-                info = info,
-                startPage = page,
-                openSource = {
-                    WebDavArchiveByteSource(
-                        source,
-                        WebDavPasswordStore.get(source.id),
-                        zipRel,
-                        pipeline = false,
-                    )
-                },
-                block = block,
-            )
-        } else {
-            useWebDavFolderPageLoader(source, args.remoteDir, names, info, page, block)
-        }
+        useWebDavFolderPageLoader(source, args.remoteDir, names, info, page, block)
     }
-    is ReaderScreenArgs.Archive -> {
-        val path = args.path.toPath()
-        // Same progress path as network archives: GalleryInfo on PageLoader → putReadProgress on close.
-        val info = args.info
-            ?: LocalHistory.galleryInfoForLocalArchive(args.path)
-        LocalHistory.ensureGalleryForProgress(info)
-        val page = when {
-            args.page != -1 -> args.page
-            else -> EhDB.getReadProgress(info.gid)
-        }
-        val leaf = ZipPaths.memberLeafName(args.path) ?: path.name
-        if (isDocumentFileName(leaf) || isMobiContainerFileName(leaf)) {
-            useLocalDocumentExtractPageLoader(
-                path,
-                info = info,
-                startPage = page,
-                block = block,
-            )
-        } else {
-            useArchivePageLoader(
-                path,
-                info = info,
-                startPage = page,
-                passwdProvider = { invalidator ->
-                    awaitArchivePassword(
-                        onUserDismiss = { nav.popBackStack() },
-                        invalidator = invalidator,
-                    )
-                },
-                block = block,
-            )
-        }
-    }
-    is ReaderScreenArgs.SmbStreamArchive -> {
-        val source = requireNotNull(SmbRepository.load(args.sourceId)) { "SMB source not found" }
-        val password = SmbPasswordStore.get(source.id)
-        val info = args.info
-        val page = when {
-            args.page != -1 -> args.page
-            info != null -> EhDB.getReadProgress(info.gid)
-            else -> 0
-        }
-        val remote = args.remotePath
-        val solid = isSolidArchiveFileName(remote)
-        val tar = isTarArchiveFileName(remote)
-        val document = isDocumentFileName(remote) || isMobiContainerFileName(remote)
-        val byteSource = com.hippo.ehviewer.smb.SmbArchiveByteSource(
-            source,
-            password,
-            remote,
-            // Archives: sequential windows (RAR-like). Documents (PDF) keep sparse probes.
-            preferSequential = !document,
-            // PDF/EPUB issue sparse object/member reads. Sequential pipeline would
-            // download an unsolicited 8 MiB window after every large page fetch.
-            pipeline = !document,
-        )
-        val cacheKey = "smb:${source.id}:$remote"
-        val titleHint = remote.substringAfterLast('/').ifEmpty { source.displayName }
-        val passwdProvider: PasswdProvider = { invalidator ->
-            awaitArchivePassword(
-                onUserDismiss = { nav.popBackStack() },
-                invalidator = invalidator,
-            )
-        }
-        if (document) {
-            val documentFormat = when {
-                isEpubFileName(remote) -> "epub"
-                isMobiContainerFileName(remote) -> MobiImageEngine.FORMAT
-                else -> "pdf"
-            }
-            useDocumentExtractPageLoader(
-                source = byteSource,
-                cacheKey = cacheKey,
-                titleHint = titleHint,
-                formatHint = documentFormat,
-                info = info,
-                startPage = page,
-                remoteSize = runCatching { byteSource.size }.getOrDefault(0L),
-                progressivePdf = documentFormat == "pdf",
-                openExtractSource = if (documentFormat == "pdf") {
-                    {
-                        com.hippo.ehviewer.smb.SmbArchiveByteSource(
-                            source,
-                            password,
-                            remote,
-                            preferSequential = false,
-                            pipeline = false,
-                            readahead = false,
-                        )
-                    }
-                } else {
-                    null
-                },
-                block = block,
-            )
-        } else if (solid) {
-            // RAR/CBR/7z: sequential extract to solid_extract cache (fake stream).
-            // On open failure (e.g. awkward 7z), fall back to full download + local open.
-            try {
-                useSolidExtractPageLoader(
-                    source = byteSource,
-                    cacheKey = cacheKey,
-                    titleHint = titleHint,
-                    info = info,
-                    startPage = page,
-                    passwdProvider = passwdProvider,
-                    block = block,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                com.ehviewer.core.util.logcat("SolidExtract", e)
-                runCatching { byteSource.close() }
-                val local = com.hippo.ehviewer.library.RemoteArchiveOpen.ensureSmbArchive(
-                    source = source,
-                    password = password,
-                    remoteRelativeFile = remote,
-                    allowLarge = true,
-                )
-                useArchivePageLoader(
-                    local.path,
-                    info = info,
-                    startPage = page,
-                    passwdProvider = passwdProvider,
-                    block = block,
-                )
-            }
-        } else if (tar) {
-            // TAR/CBT: fixed-window readahead indexes + extracts from the same bytes.
-            useTarChunkPageLoader(
-                source = byteSource,
-                cacheKey = cacheKey,
-                titleHint = titleHint,
-                info = info,
-                startPage = page,
-                block = block,
-            )
-        } else {
-            useStreamArchivePageLoader(
-                source = byteSource,
-                cacheKey = cacheKey,
-                titleHint = titleHint,
-                info = info,
-                startPage = page,
-                passwdProvider = passwdProvider,
-                block = block,
-            )
-        }
-    }
-    is ReaderScreenArgs.WebDavStreamArchive -> {
-        val source = requireNotNull(WebDavRepository.load(args.sourceId)) { "WebDAV source not found" }
-        val password = WebDavPasswordStore.get(source.id)
-        val info = args.info
-        val page = when {
-            args.page != -1 -> args.page
-            info != null -> EhDB.getReadProgress(info.gid)
-            else -> 0
-        }
-        val remote = args.remotePath
-        val solid = isSolidArchiveFileName(remote)
-        val tar = isTarArchiveFileName(remote)
-        val document = isDocumentFileName(remote) || isMobiContainerFileName(remote)
-        val cacheKey = "webdav:${source.id}:$remote"
-        val titleHint = remote.substringAfterLast('/').ifEmpty { source.displayName }
-        val passwdProvider: PasswdProvider = { invalidator ->
-            awaitArchivePassword(
-                onUserDismiss = { nav.popBackStack() },
-                invalidator = invalidator,
-            )
-        }
-        // Offline-first: loaders hit disk cache before any HEAD/Range. No proactive probe
-        // at entry — that delayed fully-cached opens and failed offline with timeouts.
-        val byteSource = com.hippo.ehviewer.webdav.WebDavArchiveByteSource(
-            source,
-            password,
-            remote,
-            // Archives: sequential windows (RAR-like). Documents (PDF) keep sparse probes.
-            preferSequential = !document,
-            // Keep document I/O demand-driven; archive pipelines stay unchanged.
-            pipeline = !document,
-        )
-        if (document) {
-            val documentFormat = when {
-                isEpubFileName(remote) -> "epub"
-                isMobiContainerFileName(remote) -> MobiImageEngine.FORMAT
-                else -> "pdf"
-            }
-            useDocumentExtractPageLoader(
-                source = byteSource,
-                cacheKey = cacheKey,
-                titleHint = titleHint,
-                formatHint = documentFormat,
-                info = info,
-                startPage = page,
-                remoteSize = runCatching { byteSource.size }.getOrDefault(0L),
-                progressivePdf = documentFormat == "pdf",
-                openExtractSource = if (documentFormat == "pdf") {
-                    {
-                        com.hippo.ehviewer.webdav.WebDavArchiveByteSource(
-                            source,
-                            password,
-                            remote,
-                            preferSequential = false,
-                            pipeline = false,
-                            readahead = false,
-                        )
-                    }
-                } else {
-                    null
-                },
-                block = block,
-            )
-        } else if (solid) {
-            try {
-                useSolidExtractPageLoader(
-                    source = byteSource,
-                    cacheKey = cacheKey,
-                    titleHint = titleHint,
-                    info = info,
-                    startPage = page,
-                    passwdProvider = passwdProvider,
-                    block = block,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                com.ehviewer.core.util.logcat("SolidExtract", e)
-                runCatching { byteSource.close() }
-                val local = com.hippo.ehviewer.library.RemoteArchiveOpen.ensureWebDavArchive(
-                    source = source,
-                    password = password,
-                    remoteRelativeFile = remote,
-                    allowLarge = true,
-                )
-                useArchivePageLoader(
-                    local.path,
-                    info = info,
-                    startPage = page,
-                    passwdProvider = passwdProvider,
-                    block = block,
-                )
-            }
-        } else if (tar) {
-            useTarChunkPageLoader(
-                source = byteSource,
-                cacheKey = cacheKey,
-                titleHint = titleHint,
-                info = info,
-                startPage = page,
-                block = block,
-            )
-        } else {
-            useStreamArchivePageLoader(
-                source = byteSource,
-                cacheKey = cacheKey,
-                titleHint = titleHint,
-                info = info,
-                startPage = page,
-                passwdProvider = passwdProvider,
-                block = block,
-            )
-        }
-    }
+    is ReaderScreenArgs.LocalZipFolder,
+    is ReaderScreenArgs.Archive,
+    is ReaderScreenArgs.SmbStreamArchive,
+    is ReaderScreenArgs.WebDavStreamArchive,
+    -> error("Archives and documents are not supported")
 }
 
 @Composable

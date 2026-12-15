@@ -109,77 +109,13 @@ object BrowseManualHidePersist {
         return clean.split('/').any { seg -> seg.isNotEmpty() && seg != "." && isDotHiddenName(seg) }
     }
 
-    /**
-     * True when [info] refers to a hidden item (filesystem/protocol hidden attribute or
-     * manual hide flag). Called on IO when writing history in [EhDB.putHistoryInfo].
-     */
-    suspend fun isHistoryItemHiddenOnWrite(info: GalleryInfo): Boolean {
-        val parsed = LocalHistory.parse(info)
-        val isFolderGallery = when (parsed) {
-            is LocalHistoryTarget.LocalFolderGallery,
-            is LocalHistoryTarget.SmbFolderGallery,
-            is LocalHistoryTarget.WebDavFolderGallery,
-            is LocalHistoryTarget.LibraryGallery,
-            -> true
-            else -> false
-        }
-        val stored = Settings.browseManualHiddenItems.value
-        val folder = runCatching { HistoryHidePersist.resolveFolder(info) }.getOrNull()
-        if (folder != null) {
-            if (isPathHidden(folder, stored)) return true
-            if (isFolderGallery && "${folder.key}/." in stored) return true
-            if (hasDotHiddenSegment(folder.relativePath)) return true
-            if (BrowseHiddenRegistry.isPathHidden(folder)) return true
-            if (isFolderGallery && BrowseHiddenRegistry.isSyntheticHidden(folder)) return true
-        }
-        // Fallback for local paths opened outside folder view (e.g. Library / external path):
-        // check dot segments and physical `.nomedia` markers.
-        val localPath = when (parsed) {
-            is LocalHistoryTarget.LocalArchive -> parsed.path
-            is LocalHistoryTarget.LocalFile -> parsed.path
-            is LocalHistoryTarget.LibraryGallery ->
-                runCatching { LocalLibrary.loadGallery(info.gid)?.contentPath }.getOrNull()
-            else -> null
-        }
-        if (localPath != null) {
-            if (hasDotHiddenSegment(localPath)) return true
-            if (localPath.startsWith('/')) {
-                val file = File(localPath.substringBefore('|'))
-                val dir = if (file.isDirectory) file else file.parentFile
-                if (dir != null && File(dir, NOMEDIA_NAME).isFile) return true
-            }
-        }
-        return false
-    }
-
     fun toggle(key: String) {
         val cur = Settings.browseManualHiddenItems.value
         Settings.browseManualHiddenItems.value = if (key in cur) cur - key else cur + key
     }
 
-    /** Check whether one history row is currently manually hidden (call lazily when its menu opens). */
-    suspend fun isHistoryItemHidden(info: GalleryInfo): Boolean {
-        val stored = Settings.browseManualHiddenItems.value
-        if (stored.isEmpty()) return false
-        val folder = runCatching { HistoryHidePersist.resolveFolder(info) }.getOrNull() ?: return false
-        return folder.key in stored
-    }
-
-    /** Toggle manual hide for a history item without deleting its history row. */
-    fun toggleHistoryItem(info: GalleryEntity) {
-        ioScope.launch {
-            val folder = runCatching { HistoryHidePersist.resolveFolder(info) }.getOrNull() ?: return@launch
-            toggle(folder.key)
-        }
-    }
-
     fun localGalleryHideKey(gallery: LocalGalleryEntity): String {
-        val rawRel = when (gallery.kind) {
-            LOCAL_GALLERY_KIND_ARCHIVE ->
-                ZipAsDirListing.parseZipGalleryRelative(gallery.relativePath)?.first ?: gallery.relativePath
-            else -> gallery.relativePath
-        }
-        val rel = BrowseFavorites.normalizeRel(rawRel)
+        val rel = BrowseFavorites.normalizeRel(gallery.relativePath)
         val folder = BrowseFolderId.local(gallery.rootId, rel)
         return if (gallery.kind == LOCAL_GALLERY_KIND_FOLDER && rel.isEmpty()) {
             "${folder.key}/."

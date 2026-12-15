@@ -10,18 +10,19 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** Save the visible folder using the activity scope so navigation cannot cancel the write. */
-class FolderExitHistoryActions(private val scope: CoroutineScope) {
+class FolderExitHistoryActions(private val scope: CoroutineScope? = null) {
     internal var recorder: (suspend () -> Unit)? = null
 
     fun record() {
+        val activeScope = scope ?: return
         val save = recorder ?: return
         // Read the screen's current folder before navigation can replace its state.
-        scope.launch(start = CoroutineStart.UNDISPATCHED) { save() }
+        activeScope.launch(start = CoroutineStart.UNDISPATCHED) { save() }
     }
 }
 
-val LocalFolderExitHistory = compositionLocalOf<FolderExitHistoryActions> {
-    error("Folder exit history actions are not provided")
+val LocalFolderExitHistory = compositionLocalOf {
+    FolderExitHistoryActions(null)
 }
 
 @Composable

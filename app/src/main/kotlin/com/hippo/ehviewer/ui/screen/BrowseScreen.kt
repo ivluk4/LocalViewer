@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -80,7 +79,6 @@ import com.hippo.ehviewer.library.BrowseFavorites
 import com.hippo.ehviewer.library.BrowseSession
 import com.hippo.ehviewer.library.ExplorerWindows
 import com.hippo.ehviewer.library.ExternalStorageKind
-import com.hippo.ehviewer.library.DEVICE_MUSIC_URI
 import com.hippo.ehviewer.library.LocalLibrary
 import com.hippo.ehviewer.library.MediaPermissions
 import com.hippo.ehviewer.library.NavTabWindows
@@ -122,7 +120,7 @@ private const val URI_FLAGS = FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE
  * Top bar: add library, add browse folder, add SMB, add WebDAV, manage sources.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
+@Destination<RootGraph>(start = true)
 @Composable
 fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Screen(navigator) {
     ExplorerGestureEnabled(true)
@@ -184,7 +182,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
     /** After media-permission dialog for SAF add: open picker whether granted or denied. */
     var openSafAfterMediaPerm by remember { mutableStateOf(false) }
     val permissionDenied = stringResource(id = R.string.source_media_permission_denied)
-    val deviceMusicName = stringResource(R.string.source_device_music_name)
     val deviceMediaName = stringResource(id = R.string.source_device_media_name)
 
     androidx.compose.runtime.LaunchedEffect(mediaDenied) {
@@ -196,21 +193,14 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
         }
     }
 
-    fun addDeviceSource(role: Int, music: Boolean = false) {
-        // Same launchIO path as SAF: never tie the MediaStore scan to LaunchedEffect keys
-        // (composition cancel left an empty library until manual rescan).
+    fun addDeviceSource(role: Int) {
         launchIO {
-            when (LocalLibrary.addMediaStoreRoot(if (music) deviceMusicName else deviceMediaName, role, music)) {
+            when (LocalLibrary.addMediaStoreRoot(deviceMediaName, role, music = false)) {
                 is AddRootResult.Created, is AddRootResult.UpgradedToLibrary -> Unit
                 is AddRootResult.AlreadyExists -> launch { snackbar(alreadyAdded) }
             }
         }
     }
-
-    val requestMusic = rememberDeviceMusicRequest(
-        onGranted = { addDeviceSource(it, music = true) },
-        onDenied = { mediaDenied = true },
-    )
 
     val pickRoot = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
         treeUri ?: return@rememberLauncherForActivityResult
@@ -450,7 +440,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
             onDismiss = { accessChooserRole = null },
             onChooseFolderMedia = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA) },
             onChooseFolderFiles = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA_ARCHIVE) },
-            onChooseDeviceMusic = requestMusic,
             onChooseDeviceMedia = { mediaPermission.request(it) },
         )
     }
@@ -467,24 +456,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                 colors = adaptiveTopAppBarColors(),
                 actions = {
-                    IconButton(
-                        onClick = { launchAddLocalSource(LIBRARY_ROOT_ROLE_LIBRARY) },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.LibraryBooks,
-                            contentDescription = stringResource(R.string.library_add_library_source),
-                        )
-                    }
-                    IconButton(
-                        onClick = { launchAddLocalSource(LIBRARY_ROOT_ROLE_FOLDER) },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            Icons.Default.CreateNewFolder,
-                            contentDescription = stringResource(R.string.library_add_folder_source),
-                        )
-                    }
                     IconButton(
                         onClick = { smbEditor = SmbEditorState() },
                         shapes = IconButtonDefaults.shapes(),
@@ -517,7 +488,7 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
             )
         },
     ) { padding ->
-        val empty = roots.isEmpty() && smbSources.isEmpty() && webDavSources.isEmpty()
+        val empty = smbSources.isEmpty() && webDavSources.isEmpty()
         val gridInset = 12.dp
         if (gridView) {
             FastScrollLazyVerticalGrid(
@@ -531,27 +502,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (storageVolumes.isNotEmpty()) {
-                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, key = "hdr-storage") {
-                        BrowseSectionHeader(stringResource(R.string.storage))
-                    }
-                    items(storageVolumes, key = { "vol-${it.uuid}" }) { volume ->
-                        val matched = matchUsbRoot(roots, volume.uuid)
-                        val favorited = matched != null && BrowseFavorites.localKey(matched.id) in favoriteKeys
-                        BrowseRootCard(
-                            title = volume.label,
-                            subtitle = storageKindLabel(volume),
-                            favorited = favorited,
-                            icon = { Icon(storageKindIcon(volume), contentDescription = null) },
-                            onClick = { UsbVolumes.requestOpen(volume) },
-                            onLongClick = {
-                                if (matched != null) {
-                                    notifyFavoriteToggle(BrowseFavorites.toggleLocal(matched.id))
-                                }
-                            },
-                        )
-                    }
-                }
                 if (smbSources.isNotEmpty() || webDavSources.isNotEmpty()) {
                     item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, key = "hdr-net") {
                         BrowseSectionHeader(stringResource(R.string.network))
@@ -583,39 +533,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                         )
                     }
                 }
-                if (roots.isNotEmpty()) {
-                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, key = "hdr-fol") {
-                        BrowseSectionHeader(stringResource(R.string.folder))
-                    }
-                    items(roots, key = { "r-${it.id}" }) { root ->
-                        val favorited = BrowseFavorites.localKey(root.id) in favoriteKeys
-                        BrowseRootCard(
-                            title = root.displayName.safFolderLabel(),
-                            subtitle = stringResource(
-                                if (root.isLibraryRole) {
-                                    R.string.library
-                                } else {
-                                    R.string.folder
-                                },
-                            ),
-                            favorited = favorited,
-                            icon = {
-                                Icon(
-                                    when {
-                                        root.treeUri == DEVICE_MUSIC_URI -> Icons.Default.MusicNote
-                                        root.isLibraryRole -> Icons.AutoMirrored.Filled.LibraryBooks
-                                        else -> Icons.Default.Folder
-                                    },
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = { openLocalRoot(root) },
-                            onLongClick = {
-                                notifyFavoriteToggle(BrowseFavorites.toggleLocal(root.id))
-                            },
-                        )
-                    }
-                }
             }
         } else {
             CompositionLocalProvider(LocalBrowseListHeaderInset provides gridInset) {
@@ -628,41 +545,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                         .fillMaxSize(),
                     contentPadding = PaddingValues(top = gridInset, bottom = gridInset),
                 ) {
-                    if (storageVolumes.isNotEmpty()) {
-                        item(
-                            key = "hdr-storage",
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) {
-                            BrowseSectionHeader(stringResource(R.string.storage))
-                        }
-                        items(storageVolumes, key = { "vol-${it.uuid}" }) { volume ->
-                            val matched = matchUsbRoot(roots, volume.uuid)
-                            val favorited = matched != null && BrowseFavorites.localKey(matched.id) in favoriteKeys
-                            ListItem(
-                                headlineContent = {
-                                    BrowseFavoriteTitle(name = volume.label, favorited = favorited)
-                                },
-                                supportingContent = { Text(storageKindLabel(volume)) },
-                                leadingContent = {
-                                    Icon(
-                                        storageKindIcon(volume),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { UsbVolumes.requestOpen(volume) },
-                                        onLongClick = {
-                                            if (matched != null) {
-                                                notifyFavoriteToggle(BrowseFavorites.toggleLocal(matched.id))
-                                            }
-                                        },
-                                    ),
-                            )
-                        }
-                    }
                     if (smbSources.isNotEmpty() || webDavSources.isNotEmpty()) {
                         item(
                             key = "hdr-net",
@@ -706,48 +588,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                                         onClick = { openWebDav(source) },
                                         onLongClick = {
                                             notifyFavoriteToggle(BrowseFavorites.toggleWebDav(source.id))
-                                        },
-                                    ),
-                            )
-                        }
-                    }
-                    if (roots.isNotEmpty()) {
-                        item(
-                            key = "hdr-fol",
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) {
-                            BrowseSectionHeader(stringResource(R.string.folder))
-                        }
-                        items(roots, key = { "r-${it.id}" }) { root ->
-                            val favorited = BrowseFavorites.localKey(root.id) in favoriteKeys
-                            ListItem(
-                                headlineContent = {
-                                    BrowseFavoriteTitle(name = root.displayName.safFolderLabel(), favorited = favorited)
-                                },
-                                supportingContent = {
-                                    Text(
-                                        stringResource(
-                                            if (root.isLibraryRole) R.string.library else R.string.folder,
-                                        ),
-                                    )
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        when {
-                                            root.treeUri == DEVICE_MUSIC_URI -> Icons.Default.MusicNote
-                                            root.isLibraryRole -> Icons.AutoMirrored.Filled.LibraryBooks
-                                            else -> Icons.Default.Folder
-                                        },
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { openLocalRoot(root) },
-                                        onLongClick = {
-                                            notifyFavoriteToggle(BrowseFavorites.toggleLocal(root.id))
                                         },
                                     ),
                             )

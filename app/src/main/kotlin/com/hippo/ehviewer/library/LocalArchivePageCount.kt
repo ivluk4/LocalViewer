@@ -6,8 +6,6 @@ import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.jni.closeArchive
 import com.hippo.ehviewer.jni.needPassword
 import com.hippo.ehviewer.jni.openArchive
-import com.hippo.ehviewer.library.document.EpubEngine
-import com.hippo.ehviewer.library.document.PdfImageEngine
 import com.hippo.ehviewer.util.FileUtils
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -198,24 +196,7 @@ private fun zipSeekIndexFromCentralDirectory(
     )
 }
 
-private fun countDocumentAndSaveIndex(path: Path, liveSize: Long): Int {
-    val cacheKey = path.toString()
-    val source = openLocalArchiveByteSource(path) ?: return 0
-    return try {
-        val size = liveSize.takeIf { it > 0L }
-            ?: runCatching { source.size }.getOrDefault(0L)
-        val name = path.name
-        val engine = when {
-            isEpubFileName(name) -> EpubEngine.open(source, remoteSize = size, coverOnly = false)
-            isPdfFileName(name) -> PdfImageEngine.open(source, remoteSize = size, coverOnly = false)
-            else -> null
-        } ?: return 0
-        DocumentExtractCache.saveIndex(engine.toIndex(cacheKey, complete = false))
-        engine.pageCount
-    } finally {
-        runCatching { source.close() }
-    }
-}
+private fun countDocumentAndSaveIndex(path: Path, liveSize: Long): Int = 0
 
 /** RAR/CBR/7z/TAR — same JNI index as [com.hippo.ehviewer.gallery.useArchivePageLoader]. */
 private fun countLocalLibarchivePages(path: Path): Int = runBlocking {

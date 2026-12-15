@@ -29,22 +29,13 @@ import com.ehviewer.core.database.model.DownloadInfo
 import com.ehviewer.core.database.model.DownloadLabel
 import com.ehviewer.core.database.model.Filter
 import com.ehviewer.core.database.model.GalleryEntity
-import com.ehviewer.core.database.model.HistoryInfo
 import com.ehviewer.core.database.model.LocalFavoriteInfo
-import com.ehviewer.core.database.model.PageProgress
-import com.ehviewer.core.database.model.ProgressInfo
 import com.ehviewer.core.database.model.QuickSearch
 import com.ehviewer.core.database.roomDb
 import com.ehviewer.core.files.delete
 import com.ehviewer.core.files.sendTo
 import com.ehviewer.core.model.GalleryInfo
-import com.ehviewer.core.util.logcat
-import com.hippo.ehviewer.library.HistoryHidePersist
-import com.hippo.ehviewer.library.LocalHistory
-import com.hippo.ehviewer.library.RemovableHistory
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import okio.Path
 
 object EhDB {
@@ -65,39 +56,8 @@ object EhDB {
         db.galleryDao().update(galleryInfoList)
     }
 
-    fun getReadProgressFlow(gid: Long) = db.progressDao().getPageFlow(gid)
-    suspend fun getReadProgress(gid: Long) = db.progressDao().getPage(gid)
-
-    suspend fun getVideoProgress(gid: Long) = db.progressDao().get(gid)
-
-    suspend fun putVideoProgress(progress: ProgressInfo) = db.progressDao().upsert(progress)
-
-    /**
-     * Progress rows have a FK to GALLERIES. Upsert is a no-op (logged) if the gallery
-     * entity is missing — can happen when local/SMB galleries were never written to history.
-     */
-    suspend fun putReadProgress(gid: Long, page: Int) {
-        runCatching {
-            db.progressDao().upsertPage(PageProgress(gid, page))
-        }.onFailure {
-            // FK missing gallery — try once after ensuring a stub is not always possible here
-            // without full GalleryInfo; swallow to avoid crashing reader teardown.
-            logcat(it)
-        }
-    }
-
-    /**
-     * Upsert progress. Inserts a GALLERIES stub only when missing so reader teardown
-     * does **not** overwrite History identity ([token] / [uploader] / [thumbKey]) with the
-     * ephemeral reader [BaseGalleryInfo] (`token=local`, empty path).
-     */
-    suspend fun putReadProgress(galleryInfo: GalleryInfo, page: Int) {
-        if (db.galleryDao().load(galleryInfo.gid) == null) {
-            putGalleryInfo(galleryInfo.asEntity())
-        }
-        db.progressDao().upsertPage(PageProgress(galleryInfo.gid, page))
-    }
-    suspend fun clearProgressInfo() = db.progressDao().deleteAll()
+    fun getReadProgressFlow(@Suppress("UNUSED_PARAMETER") gid: Long): Flow<Int> = kotlinx.coroutines.flow.flowOf(-1)
+    suspend fun getReadProgress(@Suppress("UNUSED_PARAMETER") gid: Long): Int = 0
 
     suspend fun getAllDownloadInfo() = db.downloadsDao().joinList().onEach {
         if (it.state == DownloadInfo.STATE_WAIT || it.state == DownloadInfo.STATE_DOWNLOAD) {
@@ -248,22 +208,6 @@ object EhDB {
         dao.update(quickSearchList)
     }
 
-    val historyLazyList
-        get() = db.historyDao().joinListLazy()
-
-    val historyListFlow
-        get() = db.historyDao().joinListFlow()
-
-    /** Raw HISTORY rows (gid + time) for sorting other lists by recency. */
-    val historyTimeListFlow
-        get() = db.historyDao().listFlow()
-
-    /** GIDs of HISTORY rows flagged as hidden items. */
-    val hiddenHistoryGidsFlow: Flow<Set<Long>>
-        get() = db.historyDao().hiddenGidsFlow().map { it.toHashSet() }
-
-    fun searchHistory(keyword: String) = db.historyDao().joinListLazy("*$keyword*")
-
     val localFavLazyList
         get() = db.localFavoritesDao().joinListLazy()
 
@@ -271,45 +215,6 @@ object EhDB {
         get() = db.localFavoritesDao().count()
 
     fun searchLocalFav(keyword: String) = db.localFavoritesDao().joinListLazy("*$keyword*")
-
-    /**
-     * Record / re-open history for [GalleryInfo.gid]:
-     * 1. Update GALLERIES metadata (preserve thumb/pages/title if new values are empty).
-     * 2. Fast match HISTORY by primary key GID → bump TIME; insert only if missing.
-     * Re-opening the same gallery never creates a second history row.
-     */
-    suspend fun putHistoryInfo(galleryInfo: GalleryInfo) {
-        tryPutHistoryInfo(galleryInfo)
-    }
-
-    suspend fun tryPutHistoryInfo(galleryInfo: GalleryInfo): Boolean {
-        // Master, file-type and removable-storage privacy gates also control recency updates.
-        if (!LocalHistory.isHistoryWriteAllowed(galleryInfo)) return false
-        if (RemovableHistory.blocksWrite(galleryInfo)) return false
-        if (HistoryHidePersist.blocksWrite(galleryInfo)) return false
-        val hiddenItem = com.hippo.ehviewer.library.BrowseManualHidePersist.isHistoryItemHiddenOnWrite(galleryInfo)
-        if (hiddenItem && Settings.hiddenFileHistoryMode.value == Settings.HIDDEN_FILE_HISTORY_OFF) return false
-        val entity = galleryInfo.asEntity()
-        // Keep sparse re-records from wiping cover / page count.
-        db.galleryDao().load(entity.gid)?.let { prev ->
-            if (entity.thumbKey.isNullOrBlank()) entity.thumbKey = prev.thumbKey
-            if (entity.pages <= 0 && prev.pages > 0) entity.pages = prev.pages
-            if (entity.title.isNullOrBlank()) entity.title = prev.title
-        }
-        putGalleryInfo(entity)
-        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
-        val dao = db.historyDao()
-        // Fast path: PK update. Insert only when no HISTORY row exists for this gid.
-        if (dao.bumpTime(entity.gid, now, hiddenItem) == 0) {
-            dao.insertOrIgnore(HistoryInfo(entity.gid, now, hiddenItem))
-            // Concurrent insert won the race — still force TIME/HIDDEN to latest.
-            dao.bumpTime(entity.gid, now, hiddenItem)
-        }
-        // Content opens (gallery/file/archive) also promote the parent browse-dir pin.
-        // Browse-dir tokens no-op inside [LocalHistory.bumpParentBrowseDirectory].
-        LocalHistory.bumpParentBrowseDirectory(galleryInfo)
-        return true
-    }
 
     /** Existing GALLERIES row, if any (used to preserve thumbKey on re-record). */
     suspend fun loadGalleryInfo(gid: Long): GalleryEntity? = db.galleryDao().load(gid)
@@ -320,55 +225,6 @@ object EhDB {
             it.favoriteSlot = slot
             dao.update(it)
         }
-    }
-
-    private suspend fun importHistoryInfo(historyInfoList: List<HistoryInfo>) {
-        val dao = db.historyDao()
-        dao.insertOrIgnore(historyInfoList)
-    }
-
-    suspend fun deleteHistoryInfo(galleryInfo: GalleryEntity) {
-        val dao = db.historyDao()
-        dao.deleteByKey(galleryInfo.gid)
-        deleteGalleryInfo(galleryInfo)
-    }
-
-    suspend fun clearHistoryInfo() {
-        val dao = db.historyDao()
-        val historyList = dao.list()
-        dao.deleteAll()
-        historyList.forEach { runCatching { db.galleryDao().deleteByKey(it.gid) } }
-    }
-
-    /**
-     * Delete all history rows flagged as hidden items (`HISTORY.HIDDEN = 1`) as well as
-     * rows currently covered by manual-hide marks (called when switching hidden-file history to Show).
-     */
-    suspend fun clearHiddenHistoryInfo() {
-        val deleted = HashSet<Long>()
-        db.historyDao().listHidden().forEach {
-            if (deleted.add(it.gid)) deleteHistoryInfo(it)
-        }
-        val manualHidden = Settings.browseManualHiddenItems.value
-        if (manualHidden.isNotEmpty()) {
-            val remaining = historyListFlow.first().filterNot { it.gid in deleted }
-            HistoryHidePersist.rowsHiddenByManualMarks(remaining, manualHidden).forEach {
-                if (deleted.add(it.gid)) deleteHistoryInfo(it)
-            }
-        }
-    }
-
-    /**
-     * Delete history rows covered by the hide-from-history folder marks, then clear those marks.
-     * Rows the marks do not cover stay.
-     */
-    suspend fun clearHistoryHiddenByFolderMarks() {
-        val stored = Settings.historyHideFolders.value
-        if (stored.isNotEmpty()) {
-            HistoryHidePersist.rowsHiddenOnScreen(historyListFlow.first(), stored)
-                .forEach { deleteHistoryInfo(it) }
-        }
-        HistoryHidePersist.clearAll()
     }
 
     suspend fun getAllFilter() = db.filterDao().list()
@@ -415,7 +271,6 @@ object EhDB {
         }
 
         db.galleryDao().insertOrIgnore(oldDB.galleryDao().list())
-        db.progressDao().insertOrIgnore(oldDB.progressDao().list())
 
         val downloadLabelList = oldDB.downloadLabelDao().list()
 
@@ -424,9 +279,6 @@ object EhDB {
         }
 
         val downloadInfoList = oldDB.downloadsDao().joinList().asReversed()
-
-        val historyInfoList = oldDB.historyDao().list()
-        importHistoryInfo(historyInfoList)
 
         val quickSearchList = oldDB.quickSearchDao().list()
         val currentQuickSearchList = db.quickSearchDao().list()

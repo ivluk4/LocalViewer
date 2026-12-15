@@ -348,7 +348,7 @@ object WebDavClient {
                 }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             }
             checkpoint()
-            if (replaceExisting && !Settings.enableFileDeletion.value) throw com.hippo.ehviewer.library.TransferReplacementDisabled()
+            if (replaceExisting) throw com.hippo.ehviewer.library.TransferReplacementDisabled()
             val move = WebDavTrashRequest("MOVE", temp, destination = relative, overwrite = if (replaceExisting) "T" else "F")
             val moved = mutationRequest(source, password, move)
             when (moved.status) {

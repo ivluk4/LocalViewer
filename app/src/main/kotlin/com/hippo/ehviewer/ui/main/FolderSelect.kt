@@ -1632,7 +1632,6 @@ private fun SelectionOverflowControl(
     val picks = FolderSelectHost.selectionPicks
     val runInBackground = Settings.browseTaskForegroundService.asMutableState()
     val autoFinish = Settings.browseTaskAutoFinish.asMutableState()
-    val autoFinishDeletion = Settings.deletionAutoFinish.asMutableState()
     val runInParallel = Settings.browseTaskParallel.asMutableState()
     val askWhereToSave = Settings.browseAskWhereToSave.asMutableState()
     val acceptSdr = Settings.browseConvertAcceptSdr.asMutableState()
@@ -1640,19 +1639,6 @@ private fun SelectionOverflowControl(
     val convertible = picks.count { it.convertStill != null }
     val savable = picks.count { it.saveInto != null }
     val uploadable = picks.count { it.uploadSource != null }
-    val useTrashBin = Settings.useTrashBin.asMutableState().value
-    val removalAction = if (useTrashBin) com.hippo.ehviewer.library.FileRemovalAction.Trash else com.hippo.ehviewer.library.FileRemovalAction.Delete
-    val confirmDelete = rememberNetworkDeleteConfirmation(removalAction, review = true) { FolderSelectHost.cancelShownSelection() }
-    val enableFileDeletion = Settings.enableFileDeletion.asMutableState().value
-    val removablePicks = if (enableFileDeletion) {
-        picks.filter {
-            (it.removalSource ?: it.uploadSource)?.let { source ->
-                com.hippo.ehviewer.library.canRemoveItem(source, removalAction)
-            } == true
-        }
-    } else {
-        emptyList()
-    }
     val canSelectAll = selectionActions &&
         folderKey != null &&
         FolderSelectHost.current?.folderKey == folderKey
@@ -1720,72 +1706,6 @@ private fun SelectionOverflowControl(
                         },
                     )
                 }
-                if (selectionActions && uploadable > 0) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.transfer_upload_action)) },
-                        onClick = {
-                            menu = false
-                            scope.launch {
-                                val requests = picks.mapNotNull { pick ->
-                                    pick.uploadSource?.let { source ->
-                                        com.hippo.ehviewer.library.TransferFile(
-                                            source,
-                                            pick.title,
-                                            pick.isFolder,
-                                            pick.listLine?.sizeBytes ?: 0L,
-                                            pick.listLine?.lastModifiedMs ?: 0L,
-                                        ) to pick.gallery
-                                    }
-                                }
-                                val files = collectTransferFilesForAction(requests, snackbar, context, GalleryFileAction.Upload) ?: return@launch
-                                UploadTransfers.prepare(files)?.let { job ->
-                                    requests.firstOrNull()?.first?.let { UploadTransfers.recordUploadHistory(it, parentOnly = true) }
-                                    FolderSelectHost.cancelShownSelection()
-                                    UploadTransfers.chooseDestination(job)
-                                    explorer.open()
-                                }
-                            }
-                        },
-                    )
-                }
-                if (selectionActions && removablePicks.isNotEmpty()) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (removalAction == com.hippo.ehviewer.library.FileRemovalAction.Trash) R.string.action_trash else R.string.delete)) },
-                        onClick = {
-                            menu = false
-                            scope.launch {
-                                val requests = removablePicks.mapNotNull { pick ->
-                                    val source = pick.removalSource ?: pick.uploadSource ?: return@mapNotNull null
-                                    com.hippo.ehviewer.library.TransferFile(
-                                        source,
-                                        pick.title,
-                                        pick.isFolder,
-                                        pick.listLine?.sizeBytes ?: -1L,
-                                        pick.listLine?.lastModifiedMs ?: 0L,
-                                        galleryImageNames = pick.galleryImageNames,
-                                    ) to pick.gallery
-                                }
-                                val files = collectTransferFilesForAction(requests, snackbar, context, if (removalAction == com.hippo.ehviewer.library.FileRemovalAction.Trash) GalleryFileAction.Trash else GalleryFileAction.Delete) ?: return@launch
-                                confirmDelete(files)
-                            }
-                        },
-                    )
-                }
-                if (selectionActions && shareable > 0) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.browse_share_via_http)) },
-                        onClick = {
-                            menu = false
-                            shareSelected(scope, snackbar, context)
-                        },
-                    )
-                }
-                if (selectionActions && convertible > 0) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.convert_to)) },
-                        onClick = { convertMenu = true },
-                    )
-                }
                 if (onOpenFolder != null) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.browse_open_folder)) },
@@ -1795,26 +1715,13 @@ private fun SelectionOverflowControl(
                         },
                     )
                 }
-                if (selectionActions && !canSelectAll && savable == 0 && shareable == 0 && uploadable == 0 &&
-                    convertible == 0 && onOpenFolder == null
-                ) {
+                if (selectionActions && !canSelectAll && savable == 0 && onOpenFolder == null) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.browse_action_not_supported)) },
                         onClick = { menu = false },
                     )
                 }
                 HorizontalDivider()
-                if (selectionActions) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.browse_convert_accept_sdr)) },
-                        trailingIcon = {
-                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                if (acceptSdr.value) Icon(Icons.Default.Check, contentDescription = null)
-                            }
-                        },
-                        onClick = { acceptSdr.value = !acceptSdr.value },
-                    )
-                }
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.browse_run_in_background)) },
                     trailingIcon = {
@@ -1842,15 +1749,6 @@ private fun SelectionOverflowControl(
                         }
                     },
                     onClick = { autoFinish.value = !autoFinish.value },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browse_auto_finish_deletion)) },
-                    trailingIcon = {
-                        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            if (autoFinishDeletion.value) Icon(Icons.Default.Check, contentDescription = null)
-                        }
-                    },
-                    onClick = { autoFinishDeletion.value = !autoFinishDeletion.value },
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.browse_run_in_parallel)) },

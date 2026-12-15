@@ -21,7 +21,6 @@ object UsbVolumes {
     private val _openRequests = MutableSharedFlow<UsbVolume>(extraBufferCapacity = 4)
     val openRequests = _openRequests.asSharedFlow()
 
-    private var initialized = false
     private var callback: StorageManager.StorageVolumeCallback? = null
 
     fun start(context: Context) {
@@ -48,12 +47,6 @@ object UsbVolumes {
             emptyList()
         }
         _mounted.value = next
-        if (!initialized) {
-            initialized = true
-            MediaStoreWatch.onAppStarted(next)
-        } else {
-            MediaStoreWatch.onVolumesChanged(next)
-        }
     }
 
     fun listMounted(context: Context): List<UsbVolume> {

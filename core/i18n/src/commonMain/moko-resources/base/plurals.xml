@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <plurals name="page_count">
-        <item quantity="one">%d page</item>
-        <item quantity="other">%d pages</item>
+        <item quantity="one">%d trang</item>
+        <item quantity="other">%d trang</item>
     </plurals>
     <plurals name="some_minutes_ago">
-        <item quantity="one">A minute ago</item>
-        <item quantity="other">%d minutes ago</item>
+        <item quantity="one">1 phút trước</item>
+        <item quantity="other">%d phút trước</item>
     </plurals>
     <plurals name="some_hours_ago">
-        <item quantity="one">An hour ago</item>
-        <item quantity="other">%d hours ago</item>
+        <item quantity="one">1 giờ trước</item>
+        <item quantity="other">%d giờ trước</item>
     </plurals>
     <plurals name="second">
-        <item quantity="one">sec</item>
-        <item quantity="other">secs</item>
+        <item quantity="one">giây</item>
+        <item quantity="other">giây</item>
     </plurals>
     <plurals name="minute">
-        <item quantity="one">min</item>
-        <item quantity="other">mins</item>
+        <item quantity="one">phút</item>
+        <item quantity="other">phút</item>
     </plurals>
     <plurals name="hour">
-        <item quantity="one">hour</item>
-        <item quantity="other">hours</item>
+        <item quantity="one">giờ</item>
+        <item quantity="other">giờ</item>
     </plurals>
     <plurals name="day">
-        <item quantity="one">day</item>
-        <item quantity="other">days</item>
+        <item quantity="one">ngày</item>
+        <item quantity="other">ngày</item>
     </plurals>
     <plurals name="year">
-        <item quantity="one">year</item>
-        <item quantity="other">years</item>
+        <item quantity="one">năm</item>
+        <item quantity="other">năm</item>
     </plurals>
 </resources>

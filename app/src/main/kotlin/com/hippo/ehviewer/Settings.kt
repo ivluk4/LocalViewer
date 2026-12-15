@@ -78,11 +78,13 @@ object Settings : DataStorePreferences(null) {
     val defaultFavSlot = intPref("default_favorite_slot", -2)
     val theme = intPref("theme_2", -1).observed(::updateWhenThemeChanges)
 
+    const val INK_AND_PAPER_PALETTE = 27
+
     /** 0 = Android dynamic colors; positive values select built-in palettes. */
-    val colorPalette = intPref("color_palette", 0)
+    val colorPalette = intPref("color_palette", INK_AND_PAPER_PALETTE)
 
     /** -1 follows [colorPalette]; 0 uses dynamic dark colors; positive values select a dark palette. */
-    val darkColorPalette = intPref("dark_color_palette", -1)
+    val darkColorPalette = intPref("dark_color_palette", INK_AND_PAPER_PALETTE)
     val defaultBackgroundColor = boolPref("default_background_color", false)
     val colorfulDarkTheme = boolPref("colorful_dark_theme", false).observed(::updateWhenColorfulDarkThemeChanges)
     val gridCards = boolPref("grid_cards", false)
@@ -183,7 +185,7 @@ object Settings : DataStorePreferences(null) {
     const val MEDIA3_FRAME_GRAB_ON = 1
     const val MEDIA3_FRAME_GRAB_HIDDEN_LONG_PRESS = 2
     const val MEDIA3_FRAME_GRAB_HIDDEN_OFF = 3
-    val media3FrameGrab = intPref("media3_frame_grab", MEDIA3_FRAME_GRAB_HIDDEN_LONG_PRESS)
+    val media3FrameGrab = intPref("media3_frame_grab", MEDIA3_FRAME_GRAB_ON)
 
     /**
      * Shown when [useMedia3Player] is off. On: a video opened from the library
@@ -383,9 +385,6 @@ object Settings : DataStorePreferences(null) {
     val musicReuseAlbumCover = boolPref("music_reuse_album_cover", true)
     val musicCaptionMode = intPref("music_caption_mode_2", 3)
     val bookCaptionMode = intPref("book_caption_mode", 3)
-
-    val enableFileDeletion = boolPref("enable_file_deletion", true)
-    val useTrashBin = boolPref("use_trash_bin", true)
 
     /**
      * When false, SMB/WebDAV **folder gallery** image covers are not downloaded

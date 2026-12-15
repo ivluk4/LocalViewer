@@ -61,10 +61,8 @@ import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
 import com.ehviewer.core.util.logcat
 import com.hippo.ehviewer.library.AddRootResult
-import com.hippo.ehviewer.library.DEVICE_MUSIC_URI
 import com.hippo.ehviewer.library.LocalLibrary
 import com.hippo.ehviewer.library.MediaPermissions
-import com.hippo.ehviewer.library.MediaStoreWatch
 import com.hippo.ehviewer.library.displayNameForTreeUri
 import com.hippo.ehviewer.library.isMediaStoreRootUri
 import com.hippo.ehviewer.library.safFolderLabel
@@ -78,7 +76,6 @@ import com.hippo.ehviewer.ui.screen.SmbEditorState
 import com.hippo.ehviewer.ui.screen.WebDavEditDialog
 import com.hippo.ehviewer.ui.screen.WebDavEditorState
 import com.hippo.ehviewer.ui.screen.adaptiveTopAppBarColors
-import com.hippo.ehviewer.ui.screen.rememberDeviceMusicRequest
 import com.hippo.ehviewer.ui.screen.resolvedDisplayName
 import com.hippo.ehviewer.ui.screen.resolvedShareAndPath
 import com.hippo.ehviewer.ui.screen.toDuplicateEditorState
@@ -116,7 +113,6 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
     val cannotGetLocation = stringResource(id = R.string.settings_download_cant_get_download_location)
     val alreadyAdded = stringResource(id = R.string.library_root_already_added)
     val permissionDenied = stringResource(id = R.string.source_media_permission_denied)
-    val deviceMusicName = stringResource(R.string.source_device_music_name)
     val deviceMediaName = stringResource(id = R.string.source_device_media_name)
     var pendingSafRole by remember { mutableIntStateOf(LIBRARY_ROOT_ROLE_LIBRARY) }
     var pendingSafAccessMode by remember { mutableIntStateOf(LIBRARY_ROOT_ACCESS_MEDIA) }
@@ -136,20 +132,14 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
         }
     }
 
-    fun addDeviceSource(role: Int, music: Boolean = false) {
-        // Match SAF: IO job + non-cancellable scan in LocalLibrary (not LaunchedEffect).
+    fun addDeviceSource(role: Int) {
         launchIO {
-            when (LocalLibrary.addMediaStoreRoot(if (music) deviceMusicName else deviceMediaName, role, music)) {
+            when (LocalLibrary.addMediaStoreRoot(deviceMediaName, role, music = false)) {
                 is AddRootResult.Created, is AddRootResult.UpgradedToLibrary -> Unit
                 is AddRootResult.AlreadyExists -> launch { snackbar(alreadyAdded) }
             }
         }
     }
-
-    val requestMusic = rememberDeviceMusicRequest(
-        onGranted = { addDeviceSource(it, music = true) },
-        onDenied = { mediaDenied = true },
-    )
 
     val pickRoot = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
         treeUri ?: return@rememberLauncherForActivityResult
@@ -254,7 +244,6 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
             onDismiss = { accessChooserRole = null },
             onChooseFolderMedia = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA) },
             onChooseFolderFiles = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA_ARCHIVE) },
-            onChooseDeviceMusic = requestMusic,
             onChooseDeviceMedia = { mediaPermission.request(it) },
         )
     }
@@ -268,23 +257,6 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                 colors = adaptiveTopAppBarColors(),
                 navigationIcon = { NavigationIcon() },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            launchIO {
-                                try {
-                                    LocalLibrary.rescanAll()
-                                } finally {
-                                    MediaStoreWatch.resumeAfterManualRefresh()
-                                }
-                            }
-                        },
-                        enabled = !scanning && libraryRoots.isNotEmpty(),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.library_rescan))
-                    }
-                },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -293,72 +265,6 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
             modifier = Modifier.fillMaxSize(),
             contentPadding = paddingValues,
         ) {
-            item(key = "hdr-library") {
-                BrowseSectionHeader(stringResource(R.string.library))
-            }
-            items(libraryRoots, key = { "lib-${it.id}" }) { root ->
-                ListItem(
-                    headlineContent = { Text(root.displayName.safFolderLabel()) },
-                    supportingContent = {
-                        Text(
-                            text = if (root.treeUri == DEVICE_MUSIC_URI) {
-                                stringResource(R.string.source_device_music_name)
-                            } else if (isMediaStoreRootUri(root.treeUri)) {
-                                stringResource(R.string.source_access_device_media)
-                            } else {
-                                root.treeUri.toUri().displayPath ?: root.treeUri
-                            },
-                        )
-                    },
-                    trailingContent = {
-                        LocalRootTrailingActions(
-                            root = root,
-                            onToggleAccessMode = { toggleRootAccessMode(root) },
-                            onDelete = { launchIO { LocalLibrary.removeRoot(root) } },
-                        )
-                    },
-                )
-            }
-            item(key = "add-library") {
-                AddSourceRow(
-                    title = stringResource(R.string.library_add_library_source),
-                    onClick = { launchAddLocalSource(LIBRARY_ROOT_ROLE_LIBRARY) },
-                )
-            }
-
-            item(key = "hdr-folder") {
-                BrowseSectionHeader(stringResource(R.string.folder))
-            }
-            items(folderRoots, key = { "fol-${it.id}" }) { root ->
-                ListItem(
-                    headlineContent = { Text(root.displayName.safFolderLabel()) },
-                    supportingContent = {
-                        Text(
-                            text = if (root.treeUri == DEVICE_MUSIC_URI) {
-                                stringResource(R.string.source_device_music_name)
-                            } else if (isMediaStoreRootUri(root.treeUri)) {
-                                stringResource(R.string.source_access_device_media)
-                            } else {
-                                root.treeUri.toUri().displayPath ?: root.treeUri
-                            },
-                        )
-                    },
-                    trailingContent = {
-                        LocalRootTrailingActions(
-                            root = root,
-                            onToggleAccessMode = { toggleRootAccessMode(root) },
-                            onDelete = { launchIO { LocalLibrary.removeRoot(root) } },
-                        )
-                    },
-                )
-            }
-            item(key = "add-folder") {
-                AddSourceRow(
-                    title = stringResource(R.string.library_add_folder_source),
-                    onClick = { launchAddLocalSource(LIBRARY_ROOT_ROLE_FOLDER) },
-                )
-            }
-
             item(key = "hdr-smb") {
                 BrowseSectionHeader(stringResource(R.string.network))
             }

@@ -111,7 +111,7 @@ fun libraryFavoritesWithUsb(
 }
 
 internal fun removableStorageVolumeId(raw: String): String? {
-    val path = raw.removePrefix("vid-local:").let { ZipPaths.parse(it)?.first ?: it }
+    val path = raw.removePrefix("vid-local:")
     if (path.startsWith("mediastore:")) {
         val relative = path.removePrefix("mediastore://external").removePrefix("mediastore:").trim('/')
         return MediaStoreVolumePath.volume(relative)

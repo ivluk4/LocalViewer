@@ -185,8 +185,6 @@ object LocalLibrary {
                             displayName = displayName.ifBlank { existing.displayName },
                         ),
                     )
-                    scanRoot(existing.id)
-                    MediaStoreWatch.onLibrarySourcesChanged()
                     return@withIOContext AddRootResult.UpgradedToLibrary(existing.id)
                 }
                 return@withIOContext AddRootResult.AlreadyExists(existing.id, existing.role)
@@ -208,10 +206,6 @@ object LocalLibrary {
                     accessMode = mode,
                 ),
             )
-            if (role == LIBRARY_ROOT_ROLE_LIBRARY) {
-                scanRoot(id)
-                MediaStoreWatch.onLibrarySourcesChanged()
-            }
             AddRootResult.Created(id)
         }
     }
@@ -293,229 +287,15 @@ object LocalLibrary {
                 LocalFolderListing.cancelListingJobs(root.id)
                 BrowseSession.invalidateLocalListing()
                 NetworkFolderIndexCache.deleteLocal(root.id)
-                MediaStoreIndexStamp.clear(root.id)
-                if (root.role == LIBRARY_ROOT_ROLE_LIBRARY) {
-                    MediaStoreWatch.onLibrarySourcesChanged()
-                }
             }
         }
     }
 
-    suspend fun rescanAll() = withNonCancellableContext {
-        withIOContext {
-            scanMutex.withLock {
-                _scanning.value = true
-                try {
-                    val roots = db.libraryRootDao().listByRole(LIBRARY_ROOT_ROLE_LIBRARY)
-                    for (root in roots) {
-                        // Root may have been deleted while we scanned an earlier root.
-                        if (db.libraryRootDao().load(root.id) == null) continue
-                        scanRootLocked(root)
-                    }
-                } finally {
-                    _scanning.value = false
-                }
-            }
-        }
-    }
+    suspend fun rescanAll() = Unit
 
-    /**
-     * App-startup library maintenance (background, non-blocking for UI):
-     * - **Media mode**: skip the Images dump when MediaStore generation (API 30+)
-     *   or a cheap [_ID, DATE_MODIFIED] fingerprint matches the last scan.
-     * - **Archive / SAF mode**: no tree walk. Refresh folder galleries from MediaStore
-     *   when that index changed; otherwise keep last folders and prune missing archives.
-     */
-    suspend fun startupMaintenance(forceMediaDump: Boolean = false) = withIOContext {
-        scanMutex.withLock {
-            _scanning.value = true
-            try {
-                val roots = db.libraryRootDao().listByRole(LIBRARY_ROOT_ROLE_LIBRARY)
-                for (root in roots) {
-                    if (db.libraryRootDao().load(root.id) == null) continue
-                    val skip = !forceMediaDump
-                    if (root.includesArchives) {
-                        scanRootLocked(root, reuseKnownArchives = true, skipIfUnchanged = skip, maintenance = true, mediaOnlyRefresh = forceMediaDump)
-                    } else {
-                        scanRootLocked(root, skipIfUnchanged = skip, maintenance = true, mediaOnlyRefresh = forceMediaDump)
-                    }
-                }
-            } finally {
-                _scanning.value = false
-            }
-        }
-    }
+    suspend fun startupMaintenance(@Suppress("UNUSED_PARAMETER") forceMediaDump: Boolean = false) = Unit
 
-    suspend fun scanRoot(rootId: Long) = withNonCancellableContext {
-        // NonCancellable: Privacy / Library / Manage Sources jobs die on back. The tree
-        // walk is blocking so it still finishes, but the following Room write is suspend
-        // and used to be skipped — library unchanged unless you stayed until the scan ended.
-        withIOContext {
-            scanMutex.withLock {
-                _scanning.value = true
-                try {
-                    val root = db.libraryRootDao().load(rootId) ?: return@withLock
-                    if (root.role != LIBRARY_ROOT_ROLE_LIBRARY) {
-                        // Folder-only roots must never contribute library galleries.
-                        clearRootGalleries(root.id)
-                        return@withLock
-                    }
-                    scanRootLocked(root)
-                } finally {
-                    _scanning.value = false
-                }
-            }
-        }
-    }
-
-    private suspend fun scanRootLocked(
-        root: LibraryRootEntity,
-        reuseKnownArchives: Boolean = false,
-        skipIfUnchanged: Boolean = false,
-        maintenance: Boolean = false,
-        mediaOnlyRefresh: Boolean = false,
-    ) {
-        if (root.treeUri == DEVICE_MUSIC_URI) return
-        if (root.role != LIBRARY_ROOT_ROLE_LIBRARY) {
-            clearRootGalleries(root.id)
-            return
-        }
-        val path = rootPath(root) ?: run {
-            logcat("LocalLibrary") { "Library root not accessible: ${root.treeUri}" }
-            if (db.libraryRootDao().load(root.id) != null) {
-                clearRootGalleries(root.id)
-            }
-            return
-        }
-        // MediaStore virtual root is always a directory tree; skip FileSystem metadata check
-        // which can mis-classify synthetic paths.
-        if (!isMediaStoreRootUri(root.treeUri) && !path.isDirectory) {
-            logcat("LocalLibrary") { "Library root is not a directory: $path" }
-            if (db.libraryRootDao().load(root.id) != null) {
-                clearRootGalleries(root.id)
-            }
-            return
-        }
-        if (isMediaStoreRootUri(root.treeUri) && !MediaPermissions.hasMediaAccess()) {
-            logcat("LocalLibrary") { "Device media library root without media permission" }
-            if (db.libraryRootDao().load(root.id) != null) {
-                clearRootGalleries(root.id)
-            }
-            return
-        }
-        val previous = db.localGalleryDao().listByRootId(root.id)
-        val msRoot = when {
-            path.isMediaStorePath() -> path
-            else -> tryConvertSafPathToMediaStore(path)
-        }
-        val canMs = msRoot != null && MediaPermissions.hasMediaAccess()
-        // A media notification says nothing about archives or non-MediaStore providers.
-        if (mediaOnlyRefresh && !canMs) return
-        val mediaRelative = msRoot?.mediaStoreRelativeDir().orEmpty()
-        var pendingStamp: MediaStoreIndexStamp? = null
-        var skipMediaDump = false
-        if (skipIfUnchanged && previous.isNotEmpty() && canMs) {
-            val stored = MediaStoreIndexStamp.load(root.id)
-            val generation = MediaStoreFs.libraryVolumeGeneration(mediaRelative)
-            if (stored != null && stored.generationUnchanged(generation)) {
-                skipMediaDump = true
-            } else if (stored != null) {
-                val stamp = MediaStoreFs.imageIndexStamp(mediaRelative)
-                pendingStamp = stamp
-                if (MediaStoreIndexStamp.shouldSkip(stored, stamp, hasGalleries = true)) {
-                    MediaStoreIndexStamp.remember(root.id, stamp)
-                    skipMediaDump = true
-                }
-            }
-        }
-        if (maintenance && previous.isNotEmpty() && (root.includesArchives || !canMs)) {
-            // SAF / archive-mode startup: prune missing zips, keep last folder galleries.
-            // No tree walk — new archives appear on a manual full rescan.
-            if (skipMediaDump || !canMs) {
-                writePrunedStartup(root, previous)
-                return
-            }
-        }
-        if (skipMediaDump && !root.includesArchives) {
-            logcat("LocalLibrary") { "Skip unchanged MediaStore root ${root.id}" }
-            return
-        }
-        val knownArchives = if (!mediaOnlyRefresh && (reuseKnownArchives || (skipIfUnchanged && root.includesArchives))) {
-            LibraryScanner.groupKnownArchives(previous)
-        } else {
-            emptyMap()
-        }
-        val scanned = LibraryScanner.scan(
-            root.id,
-            path,
-            rootDisplayName = root.displayName,
-            includeArchives = root.includesArchives && !mediaOnlyRefresh,
-            knownArchives = knownArchives,
-            // A forced live MediaStore dump must not turn into a recursive SAF/archive scan.
-            walkDirectories = !mediaOnlyRefresh && (!maintenance || previous.isEmpty()),
-        )
-        // Drop results if the root was removed while scanning (belt-and-suspenders with mutex).
-        if (db.libraryRootDao().load(root.id) == null) {
-            logcat("LocalLibrary") { "Skip scan write for deleted root ${root.id}" }
-            return
-        }
-        val refreshed = if (mediaOnlyRefresh) {
-            LibraryScanner.mergeMediaRefresh(previous, scanned.galleries)
-        } else {
-            scanned.galleries
-        }
-        val toWrite = preserveArchivePageCountsIfDisabled(previous, refreshed)
-        // MediaStore scans throw on failed queries. A successful empty index is
-        // authoritative, even if the fingerprint counts unsupported media names.
-        if (toWrite.isEmpty() && previous.isNotEmpty() && !canMs) {
-            logcat("LocalLibrary") {
-                "Ignore empty scan without MediaStore for root ${root.id} (had ${previous.size} galleries)"
-            }
-            return
-        }
-        logcat("LocalLibrary") { "Scanned root ${root.id} (${root.displayName}): ${toWrite.size} galleries" }
-        val wrote = writeRootGalleries(root.id, previous, toWrite)
-        runCatching {
-            FolderGalleryIndex.persistLocalFolderPages(
-                rootId = root.id,
-                configKey = LocalFolderListing.rootConfigKey(path, root.prefersMediaStore),
-                rootAbs = path,
-                pages = previous.filter { it.kind == LOCAL_GALLERY_KIND_FOLDER }
-                    .associate { FolderGalleryIndex.normalizeGalleryRelativeDir(it.relativePath) to emptyList<String>() } + scanned.folderPages,
-                videos = scanned.folderVideos,
-            )
-        }.onFailure {
-            logcat(it)
-        }
-        if (canMs && wrote) {
-            val stamp = pendingStamp ?: MediaStoreFs.imageIndexStamp(mediaRelative)
-            MediaStoreIndexStamp.remember(root.id, stamp)
-        }
-    }
-
-    /**
-     * Startup for SAF / archive-mode roots when MediaStore is unchanged or unavailable:
-     * drop missing archives, keep last folder galleries, no directory walk.
-     */
-    private suspend fun writePrunedStartup(
-        root: LibraryRootEntity,
-        previous: List<LocalGalleryEntity>,
-    ) {
-        val known = LibraryScanner.groupKnownArchives(previous)
-        val keptArchives = LibraryScanner.keepExistingArchives(known)
-        val folders = previous.filter { LibraryScanner.archiveFilePath(it) == null }
-        val toWrite = preserveArchivePageCountsIfDisabled(previous, folders + keptArchives)
-        if (toWrite.size == previous.size &&
-            toWrite.map { it.id }.toSet() == previous.map { it.id }.toSet()
-        ) {
-            logcat("LocalLibrary") { "Skip unchanged SAF/archive root ${root.id} (prune)" }
-            return
-        }
-        logcat("LocalLibrary") {
-            "Pruned missing archives for root ${root.id}: ${previous.size} → ${toWrite.size}"
-        }
-        writeRootGalleries(root.id, previous, toWrite)
-    }
+    suspend fun scanRoot(@Suppress("UNUSED_PARAMETER") rootId: Long) = Unit
 
     /**
      * Replace one root's gallery rows and drop history for ids / paths that disappeared
@@ -583,117 +363,7 @@ object LocalLibrary {
      *
      * @return how many root/file pairs were written
      */
-    suspend fun applyObservedMedia(files: List<MediaStoreLiveFile>): Int = withIOContext {
-        if (files.isEmpty()) return@withIOContext 0
-        scanMutex.withLock {
-            val includeHidden = Settings.scanHiddenFiles.value
-            val manualHidden = if (includeHidden) emptySet() else Settings.browseManualHiddenItems.value
-            val roots = db.libraryRootDao().listByRole(LIBRARY_ROOT_ROLE_LIBRARY)
-            var applied = 0
-            for (root in roots) {
-                if (db.libraryRootDao().load(root.id) == null) continue
-                if (root.treeUri == DEVICE_MUSIC_URI) continue
-                val path = rootPath(root) ?: continue
-                val msRoot = when {
-                    path.isMediaStorePath() -> path
-                    else -> tryConvertSafPathToMediaStore(path)
-                } ?: continue
-                if (!MediaPermissions.hasMediaAccess()) continue
-                val mediaRelative = msRoot.mediaStoreRelativeDir()
-                val configKey = LocalFolderListing.rootConfigKey(path, root.prefersMediaStore)
-                for (file in files) {
-                    if (MediaStoreVolumePath.volume(mediaRelative) == null &&
-                        MediaStoreVolumePath.volume(file.parentRelative) != null
-                    ) {
-                        continue
-                    }
-                    val folderRel = SafMediaStoreListing.relativeUnderRoot(
-                        mediaRelative,
-                        file.parentRelative,
-                    ) ?: continue
-                    val folderKey = folderRel.ifEmpty { "." }
-                    val fileRel = if (folderRel.isEmpty()) file.name else "$folderRel/${file.name}"
-                    if (!includeHidden && (
-                            BrowseManualHidePersist.isPathHidden(BrowseFolderId.local(root.id, fileRel), manualHidden) ||
-                                (!file.video && "${BrowseFolderId.local(root.id, folderRel).key}/." in manualHidden)
-                            )
-                    ) {
-                        continue
-                    }
-                    val folderId = if (file.video) {
-                        libraryVideoFolderId(root.id, folderKey)
-                    } else {
-                        stableGalleryId(root.id, folderKey)
-                    }
-                    val fileId = if (file.video) {
-                        libraryVideoFileId(root.id, fileRel)
-                    } else {
-                        libraryImageFileId(root.id, fileRel)
-                    }
-                    val existingFolder = db.localGalleryDao().load(folderId)
-                    val existingFile = db.localGalleryDao().load(fileId)
-                    val planned = MediaStoreLiveUpdate.plan(
-                        rootId = root.id,
-                        rootDisplayName = root.displayName,
-                        safRoot = path,
-                        folderRelative = folderRel,
-                        file = file,
-                        existingFolder = existingFolder,
-                        existingFile = existingFile,
-                        includeHidden = includeHidden,
-                    ) ?: continue
-                    db.localGalleryDao().upsertAll(listOf(planned.folder, planned.file))
-                    applied++
-                    if (planned.insertedNewFile) {
-                        appendObservedFolderIndex(
-                            rootId = root.id,
-                            configKey = configKey,
-                            rootAbs = path,
-                            planned = planned,
-                            previousPageCount = existingFolder?.pageCount ?: 0,
-                        )
-                    }
-                }
-            }
-            if (applied > 0) {
-                logcat("LocalLibrary") { "MediaStore live update: $applied" }
-            }
-            applied
-        }
-    }
-
-    private suspend fun appendObservedFolderIndex(
-        rootId: Long,
-        configKey: String,
-        rootAbs: Path,
-        planned: PlannedMediaRow,
-        previousPageCount: Int,
-    ) {
-        val previous = if (planned.video) {
-            FolderGalleryIndex.loadLocalVideos(rootId, configKey, planned.folderDir, rootAbs)
-        } else {
-            FolderGalleryIndex.loadLocal(rootId, configKey, planned.folderDir, rootAbs)
-        }
-        if (!MediaStoreLiveUpdate.indexIsComplete(previous, previousPageCount)) return
-        val next = MediaStoreLiveUpdate.appendSortedName(previous.orEmpty(), planned.file.title)
-        if (next == previous) return
-        if (planned.video) {
-            FolderGalleryIndex.persistLocalFolderPages(
-                rootId = rootId,
-                configKey = configKey,
-                rootAbs = rootAbs,
-                pages = emptyMap(),
-                videos = mapOf(planned.folderDir to next),
-            )
-        } else {
-            FolderGalleryIndex.persistLocalFolderPages(
-                rootId = rootId,
-                configKey = configKey,
-                rootAbs = rootAbs,
-                pages = mapOf(planned.folderDir to next),
-            )
-        }
-    }
+    suspend fun applyObservedMedia(@Suppress("UNUSED_PARAMETER") files: List<Any>): Int = 0
 
     /**
      * Prefer MediaStore for gallery open when the gallery path was stored as SAF and

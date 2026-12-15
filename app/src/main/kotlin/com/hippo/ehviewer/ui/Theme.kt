@@ -18,8 +18,6 @@ import androidx.navigation.NavBackStackEntry
 import com.ehviewer.core.ui.util.LocalWindowSizeClass
 import com.ehviewer.core.ui.util.ProvideVectorPainterCache
 import com.hippo.ehviewer.ui.destinations.BrowseScreenDestination
-import com.hippo.ehviewer.ui.destinations.HistoryScreenDestination
-import com.hippo.ehviewer.ui.destinations.LibraryScreenDestination
 import com.hippo.ehviewer.ui.destinations.SettingsScreenDestination
 import com.hippo.ehviewer.ui.theme.EhTheme
 import com.hippo.ehviewer.ui.tools.DialogState
@@ -57,11 +55,9 @@ inline fun ComponentActivity.setMD3Content(crossinline content: @Composable Dial
 
 private typealias Ty = AnimatedContentTransitionScope<NavBackStackEntry>
 
-/** Main bar/rail order: Library → Browse → History → Settings. */
+/** Main bar/rail order: Browse → Settings. */
 private val mainTabRoutes = listOf(
-    LibraryScreenDestination.route,
     BrowseScreenDestination.route,
-    HistoryScreenDestination.route,
     SettingsScreenDestination.route,
 )
 

@@ -14,9 +14,6 @@ import com.hippo.ehviewer.image.hdr.readEmbeddedRawJpeg
 import com.hippo.ehviewer.library.BrowseEntryRemote
 import com.hippo.ehviewer.library.BrowseSession
 import com.hippo.ehviewer.library.FolderGalleryIndex
-import com.hippo.ehviewer.library.ZipAsDirListing
-import com.hippo.ehviewer.library.ZipMemberCover
-import com.hippo.ehviewer.smb.SmbArchiveByteSource
 import com.hippo.ehviewer.smb.SmbCache
 import com.hippo.ehviewer.smb.SmbGateway
 import com.hippo.ehviewer.smb.SmbPasswordStore
@@ -124,11 +121,7 @@ suspend inline fun <T> useSmbFolderPageLoader(
                     if (remoteDir.isEmpty()) name else "$remoteDir/$name"
                 }
 
-                // Called only on IO/decode threads; avoid loading existing ZIP cache files into RAM.
-                private fun cachedZipMember(index: Int): Path? {
-                    val (zip, member) = ZipAsDirListing.zipMemberPath(relativeFile(index)) ?: return null
-                    return ZipMemberCover.cachedPath("smb:${source.id}:$zip", member)
-                }
+                private fun cachedZipMember(@Suppress("UNUSED_PARAMETER") index: Int): Path? = null
 
                 override fun originalFile(index: Int): ReaderOriginalFile = ReaderOriginalFile.Smb(
                     source.id,
@@ -382,24 +375,7 @@ suspend inline fun <T> useSmbFolderPageLoader(
                     val name = imageFileNames[index]
                     val cache = SmbCache.cachePath(source.id, remoteDir, name)
                     if (SmbCache.isPageCachedOnDisk(cache)) return
-                    if (cachedZipMember(index) != null) return
                     val rel = relativeFile(index)
-                    ZipAsDirListing.zipMemberPath(rel)?.let { (zipRel, member) ->
-                        val bytes = ZipMemberCover.extractBytes(
-                            "smb:${source.id}:$zipRel",
-                            member,
-                        ) {
-                            SmbArchiveByteSource(
-                                source,
-                                password,
-                                zipRel,
-                                pipeline = false,
-                                yieldable = false,
-                            )
-                        } ?: error("Cannot extract ZIP member $member from $zipRel")
-                        if (isDecodedDemand(index)) ramPages[index] = bytes
-                        return
-                    }
                     // RAW images on needs the sensor bytes. Off uses the embedded JPEG only.
                     if (!Settings.readerCameraRaw.value &&
                         isRawStillExtension(FileUtils.getExtensionFromFilename(name))

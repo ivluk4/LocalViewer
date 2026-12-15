@@ -264,7 +264,7 @@ private suspend fun currentUploadDestination(place: FolderPlace?): TransferLocat
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun UploadConflictDialog(request: UploadConflict) {
-    val deletionEnabled by Settings.enableFileDeletion.collectAsState()
+    val deletionEnabled = false
     var rememberChoice by Settings.uploadConflictRemember.asMutableState()
     fun size(bytes: Long?) = bytes?.takeIf { it >= 0 }?.let(FileUtils::humanReadableByteCount) ?: "?"
     BasicAlertDialog(onDismissRequest = { UploadTransfers.stop(request.job) }) {
@@ -332,7 +332,7 @@ private fun UploadConflictDialog(request: UploadConflict) {
 @Composable
 private fun FileTransferPanel(job: UploadJob) {
     val state by job.state.collectAsState()
-    val deletionEnabled by Settings.enableFileDeletion.collectAsState()
+    val deletionEnabled = false
     val explorer = LocalExplorerPanel.current
     var menu by remember(job.id) { mutableStateOf(false) }
     TaskStyledDialog(onDismiss = { UploadTransfers.panelId = null }) { tablet ->

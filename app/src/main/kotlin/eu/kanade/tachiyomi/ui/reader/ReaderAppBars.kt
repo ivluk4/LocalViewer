@@ -42,31 +42,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.ehviewer.core.ui.util.LocalWindowSizeClass
 import com.ehviewer.core.ui.util.isExpanded
-import com.hippo.ehviewer.EhApplication
-import com.hippo.ehviewer.ui.music.MiniPlayer
 
 private val animationSpec = tween<IntOffset>(200)
 
 @Composable
-internal fun Modifier.collapseReaderPlayerOnOutsideInput(chromeVisible: Boolean): Modifier {
-    if (!chromeVisible) return this
-    val player = (LocalContext.current.applicationContext as EhApplication).musicPlayer
-    if (!player.visible || !player.showInReader || !player.expanded) return this
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    return onGloballyPositioned { coordinates = it }.pointerInput(player) {
-        // The page hides chrome on down. Observe before children handle it, without
-        // consuming the gesture or waiting for an up that may never reach the bars.
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type != PointerEventType.Press && event.type != PointerEventType.Scroll) continue
-                val root = coordinates?.takeIf { it.isAttached } ?: continue
-                val position = event.changes.firstOrNull()?.position ?: continue
-                if (root.localToRoot(position) !in player.bounds) player.expanded = false
-            }
-        }
-    }
-}
+internal fun Modifier.collapseReaderPlayerOnOutsideInput(@Suppress("UNUSED_PARAMETER") chromeVisible: Boolean): Modifier = this
 
 @Composable
 fun BoxScope.ReaderAppBars(
@@ -120,17 +100,6 @@ fun BoxScope.ReaderAppBars(
         exit = slideOutVertically(targetOffsetY = { it }, animationSpec = animationSpec),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // PDF runs in its own activity. Both readers share the application player.
-            val player = (LocalContext.current.applicationContext as EhApplication).musicPlayer
-            if (player.visible && player.showInReader) {
-                val inset = if (LocalWindowSizeClass.current.isExpanded) 24.dp else 16.dp
-                MiniPlayer(
-                    player,
-                    Modifier.weight(1f, fill = false).align(Alignment.CenterHorizontally)
-                        .padding(horizontal = inset).widthIn(max = 420.dp),
-                    readerBackground = backgroundColor,
-                )
-            }
             if (showSeekBar && totalPages > 1) {
                 ChapterNavigator(
                     isRtl = isRtl,

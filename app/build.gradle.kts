@@ -34,20 +34,9 @@ val releaseChannel = if (
 android {
     splits {
         abi {
-            isEnable = true
+            isEnable = false
             reset()
-            if (isRelease) {
-                // EasyTier release is arm64-only (matches GitHub asset naming).
-                if (releaseChannel == "easytier") {
-                    include("arm64-v8a")
-                    isUniversalApk = false
-                } else {
-                    include(*supportedAbis)
-                    isUniversalApk = true
-                }
-            } else {
-                include("arm64-v8a", "x86_64")
-            }
+            include("arm64-v8a")
         }
     }
 
@@ -85,11 +74,6 @@ android {
         }
         buildConfigField("boolean", "SNAPSHOT", "$snapshot")
         buildConfigField("boolean", "JXL_ENCODER_ENABLED", "$jxlEncoderEnabled")
-        externalNativeBuild {
-            cmake {
-                arguments += "-DEHVIEWER_JXL_ENCODER=${if (jxlEncoderEnabled) "ON" else "OFF"}"
-            }
-        }
         buildConfigField("String", "RAW_VERSION_NAME", "\"$versionName\"")
         buildConfigField("String", "COMMIT_SHA", "\"$commitSha\"")
         buildConfigField("long", "COMMIT_TIME", commitTime)
@@ -110,12 +94,10 @@ android {
     productFlavors {
         create("default") {
             minSdk = 31
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = File("src/main/cpp/CMakeLists.txt")
+            applicationIdSuffix = ".media"
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
         }
     }
 

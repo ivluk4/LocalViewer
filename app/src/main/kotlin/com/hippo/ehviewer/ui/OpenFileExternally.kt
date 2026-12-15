@@ -23,7 +23,6 @@ import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.library.ArchiveByteSource
 import com.hippo.ehviewer.library.BrowseEntryRemote
 import com.hippo.ehviewer.library.BrowseSession
-import com.hippo.ehviewer.library.EbookBodyCache
 import com.hippo.ehviewer.library.ExplorerWindows
 import com.hippo.ehviewer.library.HISTORY_FILE_CATEGORY_OTHER
 import com.hippo.ehviewer.library.LOCAL_FILE_TOKEN
@@ -44,7 +43,6 @@ import com.hippo.ehviewer.library.ZipAsDirListing
 import com.hippo.ehviewer.library.ZipCentralDirectory
 import com.hippo.ehviewer.library.ZipMemberByteSource
 import com.hippo.ehviewer.library.ZipPaths
-import com.hippo.ehviewer.library.document.TextCharset
 import com.hippo.ehviewer.library.isBrowseVideoFileName
 import com.hippo.ehviewer.library.isEbookFileName
 import com.hippo.ehviewer.library.isHtmlFileName
@@ -54,11 +52,9 @@ import com.hippo.ehviewer.library.listBrowseChildrenRaw
 import com.hippo.ehviewer.library.mimeTypeForFileName
 import com.hippo.ehviewer.library.naturalCompare
 import com.hippo.ehviewer.library.needsOpenCacheConfirm
-import com.hippo.ehviewer.library.openLocalArchiveByteSource
 import com.hippo.ehviewer.library.resolveBrowsePath
 import com.hippo.ehviewer.library.resolveRelative
 import com.hippo.ehviewer.library.stableGalleryId
-import com.hippo.ehviewer.library.withLocalZipCentralDirectory
 import com.hippo.ehviewer.provider.ExternalHttpStreamServer
 import com.hippo.ehviewer.provider.StreamDocumentProvider
 import com.hippo.ehviewer.provider.StreamDocumentRegistry
@@ -275,45 +271,27 @@ object OpenFileExternally {
         playPdfWebDav(context, sourceId, remoteRelativeFile, displayName, gid, page)
     }
 
-    internal suspend fun openAsText(context: Context, file: TransferLocation, name: String) {
-        val intent = when (file.kind) {
-            ExplorerWindows.Kind.Local -> preparePdfReaderIntentLocal(context, file.path, name, 0L, 0)
-            ExplorerWindows.Kind.Smb -> preparePdfReaderIntentSmb(context, file.sourceId, file.path, name, 0L, 0)
-            ExplorerWindows.Kind.WebDav -> preparePdfReaderIntentWebDav(context, file.sourceId, file.path, name, 0L, 0)
-        }
-        intent.putExtra(PdfReaderActivity.EXTRA_PLAIN_TEXT, true)
-        launchPreparedPdfReader(context, intent)
-    }
+    internal suspend fun openAsText(
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        @Suppress("UNUSED_PARAMETER") file: TransferLocation,
+        @Suppress("UNUSED_PARAMETER") name: String,
+    ): Unit = error("Text reader is disabled")
 
     suspend fun playPdfLocal(
-        context: Context,
-        pathStr: String,
-        displayName: String = File(pathStr).name,
-        progressGid: Long = 0L,
-        startPage: Int = 0,
-    ) {
-        val intent = preparePdfReaderIntentLocal(context, pathStr, displayName, progressGid, startPage)
-        launchPreparedPdfReader(context, intent)
-    }
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        @Suppress("UNUSED_PARAMETER") pathStr: String,
+        @Suppress("UNUSED_PARAMETER") displayName: String = "",
+        @Suppress("UNUSED_PARAMETER") progressGid: Long = 0L,
+        @Suppress("UNUSED_PARAMETER") startPage: Int = 0,
+    ): Unit = error("PDF reader is disabled")
 
     suspend fun preparePdfReaderIntentLocal(
-        context: Context,
-        pathStr: String,
-        displayName: String,
-        progressGid: Long,
-        startPage: Int,
-    ): Intent {
-        val token = registerLocalStreamdoc(pathStr, displayName, DefaultPdfReader.MIME_TYPE)
-        return pdfReaderIntent(
-            context = context,
-            token = token,
-            displayName = displayName,
-            progressGid = progressGid,
-            startPage = startPage,
-            pdfKind = PdfReaderActivity.KIND_LOCAL,
-            pdfLocalPath = pathStr,
-        )
-    }
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        @Suppress("UNUSED_PARAMETER") pathStr: String,
+        @Suppress("UNUSED_PARAMETER") displayName: String,
+        @Suppress("UNUSED_PARAMETER") progressGid: Long,
+        @Suppress("UNUSED_PARAMETER") startPage: Int,
+    ): Intent = error("PDF reader is disabled")
 
     suspend fun playLocal(
         context: Context,
@@ -532,16 +510,7 @@ object OpenFileExternally {
             displayName,
             DefaultPdfReader.MIME_TYPE,
         )
-        return pdfReaderIntent(
-            context = context,
-            token = token,
-            displayName = displayName,
-            progressGid = progressGid,
-            startPage = startPage,
-            pdfKind = PdfReaderActivity.KIND_SMB,
-            pdfSourceId = sourceId,
-            pdfRemotePath = remoteRelativeFile,
-        )
+        return Intent()
     }
 
     /**
@@ -620,56 +589,25 @@ object OpenFileExternally {
     }
 
     suspend fun preparePdfReaderIntentWebDav(
-        context: Context,
-        sourceId: Long,
-        remoteRelativeFile: String,
-        displayName: String,
-        progressGid: Long,
-        startPage: Int,
-    ): Intent {
-        val token = registerWebDavStreamdoc(
-            sourceId,
-            remoteRelativeFile,
-            displayName,
-            DefaultPdfReader.MIME_TYPE,
-        )
-        return pdfReaderIntent(
-            context = context,
-            token = token,
-            displayName = displayName,
-            progressGid = progressGid,
-            startPage = startPage,
-            pdfKind = PdfReaderActivity.KIND_WEBDAV,
-            pdfSourceId = sourceId,
-            pdfRemotePath = remoteRelativeFile,
-        )
-    }
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        @Suppress("UNUSED_PARAMETER") sourceId: Long,
+        @Suppress("UNUSED_PARAMETER") remoteRelativeFile: String,
+        @Suppress("UNUSED_PARAMETER") displayName: String,
+        @Suppress("UNUSED_PARAMETER") progressGid: Long,
+        @Suppress("UNUSED_PARAMETER") startPage: Int,
+    ): Intent = error("PDF reader is disabled")
 
     private fun pdfReaderIntent(
-        context: Context,
-        token: String,
-        displayName: String,
-        progressGid: Long,
-        startPage: Int,
-        pdfKind: String?,
-        pdfLocalPath: String? = null,
-        pdfSourceId: Long = 0L,
-        pdfRemotePath: String? = null,
-    ): Intent {
-        val uri = StreamDocumentProvider.uriFor(token, displayName)
-        return PdfReaderActivity.intent(
-            context = context,
-            uri = uri,
-            title = displayName,
-            streamToken = token,
-            progressGid = progressGid,
-            startPage = startPage,
-            sourceKind = pdfKind,
-            localPath = pdfLocalPath,
-            sourceId = pdfSourceId,
-            remotePath = pdfRemotePath,
-        )
-    }
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        @Suppress("UNUSED_PARAMETER") token: String,
+        @Suppress("UNUSED_PARAMETER") displayName: String,
+        @Suppress("UNUSED_PARAMETER") progressGid: Long,
+        @Suppress("UNUSED_PARAMETER") startPage: Int,
+        @Suppress("UNUSED_PARAMETER") pdfKind: String?,
+        @Suppress("UNUSED_PARAMETER") pdfLocalPath: String? = null,
+        @Suppress("UNUSED_PARAMETER") pdfSourceId: Long = 0L,
+        @Suppress("UNUSED_PARAMETER") pdfRemotePath: String? = null,
+    ): Intent = error("PDF reader is disabled")
 
     internal suspend fun launchPreparedPdfReader(context: Context, intent: Intent) {
         withUIContext {
@@ -1781,7 +1719,6 @@ object OpenFileExternally {
             val launched = withUIContext {
                 try {
                     context.startActivity(view)
-                    (context.applicationContext as com.hippo.ehviewer.EhApplication).musicPlayer.videoChanged(this@OpenFileExternally, true)
                     true
                 } catch (e: ActivityNotFoundException) {
                     logcat("OpenFileExternally", e)
@@ -1799,7 +1736,6 @@ object OpenFileExternally {
         withUIContext {
             try {
                 context.startActivity(chooser)
-                (context.applicationContext as com.hippo.ehviewer.EhApplication).musicPlayer.videoChanged(this@OpenFileExternally, true)
             } catch (e: ActivityNotFoundException) {
                 logcat("OpenFileExternally", e)
                 error(context.getString(R.string.browse_open_failed))
@@ -2355,27 +2291,26 @@ object OpenFileExternally {
      * Saved network text book with file-change checks off: skip the remote stat
      * and let the reader open the saved body. Null means probe as usual.
      */
-    private suspend fun cachedNetworkEbookSize(displayName: String, cacheKey: String): Long? {
-        if (Settings.ebookCheckFileChange.value) return null
-        if (!isEbookFileName(displayName)) return null
-        val charset = TextCharset.cacheLabel(Settings.ebookCharset.value)
-        val hit = withIOContext { EbookBodyCache.hasLast(cacheKey, charset) }
-        return if (hit) -1L else null
-    }
+    private suspend fun cachedNetworkEbookSize(
+        @Suppress("UNUSED_PARAMETER") displayName: String,
+        @Suppress("UNUSED_PARAMETER") cacheKey: String,
+    ): Long? = null
 
-    /**
-     * A positive size opens the file. A missing size opens a saved ebook body.
-     * Empty or unreachable with no saved body throws, so the browser snackbar
-     * runs and the reader stays closed.
-     */
-    private fun streamSizeOrCachedEbook(probed: Long?, displayName: String, cacheKey: String): Long {
+    private fun streamSizeOrCachedEbook(
+        probed: Long?,
+        @Suppress("UNUSED_PARAMETER") displayName: String,
+        @Suppress("UNUSED_PARAMETER") cacheKey: String,
+    ): Long {
         if (probed != null && probed > 0L) return probed
-        if (probed == null && isEbookFileName(displayName)) {
-            val charset = TextCharset.cacheLabel(Settings.ebookCharset.value)
-            if (!EbookBodyCache.loadLast(cacheKey, charset).isNullOrEmpty()) return -1L
-        }
         error("empty or unreachable file")
     }
+
+    private fun openLocalArchiveByteSource(@Suppress("UNUSED_PARAMETER") path: Path): ArchiveByteSource? = null
+
+    private suspend fun <T> withLocalZipCentralDirectory(
+        @Suppress("UNUSED_PARAMETER") path: Path,
+        @Suppress("UNUSED_PARAMETER") block: suspend (ZipCentralDirectory) -> T,
+    ): T? = null
 
     private suspend fun registerSmbStreamdoc(
         sourceId: Long,
@@ -2470,19 +2405,6 @@ object OpenFileExternally {
         val fromListing = siblingNamesFromLocalRam(videoPathStr)
         if (fromListing.isNotEmpty()) {
             return fromListing.filter { isHttpExposedMediaName(it) }
-        }
-        ZipPaths.parse(videoPathStr)?.let { (zipAbs, member) ->
-            val prefix = member.substringBeforeLast('/', missingDelimiterValue = "")
-            return withLocalZipCentralDirectory(zipAbs.toPath()) { cd ->
-                cd.entries.mapNotNull { entry ->
-                    if (entry.isDirectory) return@mapNotNull null
-                    val name = entry.name.replace('\\', '/').trimStart('/')
-                    val parent = name.substringBeforeLast('/', missingDelimiterValue = "")
-                    if (parent != prefix) return@mapNotNull null
-                    val leaf = name.substringAfterLast('/')
-                    leaf.takeIf { isHttpExposedMediaName(it) }
-                }
-            }.orEmpty()
         }
         return listLocalFolderChildren(videoPathStr)
     }

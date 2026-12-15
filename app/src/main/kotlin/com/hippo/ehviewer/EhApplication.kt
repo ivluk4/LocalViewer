@@ -67,8 +67,6 @@ import com.hippo.ehviewer.ktor.configureClient
 import com.hippo.ehviewer.ktor.configureCommon
 import com.hippo.ehviewer.ktor.isCronetAvailable
 import com.hippo.ehviewer.library.LocalFolderListing
-import com.hippo.ehviewer.library.LocalLibrary
-import com.hippo.ehviewer.library.MediaStoreWatch
 import com.hippo.ehviewer.library.OriginDiskCache
 import com.hippo.ehviewer.library.VideoThumbnail
 import com.hippo.ehviewer.provider.ExternalHttpStreamServer
@@ -99,7 +97,6 @@ private val lifecycle = ProcessLifecycleOwner.get().lifecycle
 private val lifecycleScope = lifecycle.coroutineScope
 
 class EhApplication : Application(), SingletonImageLoader.Factory {
-    internal val musicPlayer by lazy { com.hippo.ehviewer.ui.music.MusicPlayer(this) }
     override fun onCreate() = with(lifecycleScope) {
         initSETConnection()
         // Apply night mode on main before any Activity paints system bars.
@@ -122,10 +119,6 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
         }
         CrashHandler.install()
         super.onCreate()
-        // Older builds scheduled a MediaStore content job. It wakes the process on any
-        // photo or video change, including off the library tab. Live updates are
-        // library-resume only; drop the leftover trigger before this start can run it.
-        MediaStoreWatch.cancelBackgroundTrigger(this@EhApplication)
         runCatching { com.hippo.ehviewer.library.UsbVolumes.start(this@EhApplication) }.onFailure { logcat(it) }
         System.loadLibrary("ehviewer")
         // SMB + WebDAV: pause keep-alive on activity stop (external player); do not drop
@@ -134,21 +127,17 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
             LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_STOP -> {
-                        musicPlayer.backgroundChanged(true)
-                        // Pause all thumbs (local library included) so MMR is never left
+                        // Pause all thumbs so MMR is never left
                         // in media.extractor at 100% after the UI is gone. Browse sockets stay pooled.
                         VideoThumbnail.onAppBackgrounded()
                         LocalFolderListing.cancelListingJobs()
                         SmbGateway.onAppBackgrounded()
                         WebDavClient.onAppBackgrounded()
-                        MediaStoreWatch.onAppBackgrounded()
                     }
                     Lifecycle.Event.ON_START -> {
-                        musicPlayer.backgroundChanged(false)
                         VideoThumbnail.onAppForegrounded()
                         SmbGateway.onAppForegrounded()
                         WebDavClient.onAppForegrounded()
-                        MediaStoreWatch.onAppForegrounded()
                     }
                     else -> Unit
                 }
@@ -171,17 +160,7 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
                 FileUtils.cleanupDirectory(AppConfig.externalParseErrorDir)
             }
             launch { cleanupDownload() }
-            // Library: skip unchanged MediaStore roots; archive sources rescan with known zips.
-            // MediaStoreWatch arms from LibraryScreen resume (library-scoped).
             launch {
-                runCatching {
-                    if (Settings.libraryStartupScan.value) LocalLibrary.startupMaintenance()
-                }.onFailure { logcat(it) }
-            }
-            launch {
-                if (Settings.clearHistoryOnStartup.value) {
-                    runCatching { EhDB.clearHistoryInfo() }.onFailure { logcat(it) }
-                }
                 if (Settings.clearSearchOnStartup.value) {
                     runCatching { searchDatabase.searchDao().clear() }.onFailure { logcat(it) }
                 }
@@ -229,11 +208,9 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         StreamKeepAlivePolicy.onScreenOff()
-                        MediaStoreWatch.onScreenOff()
                     }
                     Intent.ACTION_SCREEN_ON -> {
                         StreamKeepAlivePolicy.onScreenOn(context)
-                        MediaStoreWatch.onScreenOn()
                     }
                 }
             }

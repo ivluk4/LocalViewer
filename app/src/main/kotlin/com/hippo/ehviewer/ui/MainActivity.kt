@@ -54,13 +54,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.automirrored.outlined.LibraryBooks
 import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
@@ -148,8 +144,6 @@ import com.hippo.ehviewer.ui.destinations.BrowseScreenDestination
 import com.hippo.ehviewer.ui.destinations.DownloadScreenDestination
 import com.hippo.ehviewer.ui.destinations.EhScreenDestination
 import com.hippo.ehviewer.ui.destinations.FolderBrowserScreenDestination
-import com.hippo.ehviewer.ui.destinations.HistoryScreenDestination
-import com.hippo.ehviewer.ui.destinations.LibraryScreenDestination
 import com.hippo.ehviewer.ui.destinations.LibrarySettingsScreenDestination
 import com.hippo.ehviewer.ui.destinations.LicenseScreenDestination
 import com.hippo.ehviewer.ui.destinations.NetworkScreenDestination
@@ -168,21 +162,12 @@ import com.hippo.ehviewer.ui.main.UsbDriveHost
 import com.hippo.ehviewer.ui.main.awaitHttpShareQr
 import com.hippo.ehviewer.ui.main.isUploadShare
 import com.hippo.ehviewer.ui.main.sharedUploadFiles
-import com.hippo.ehviewer.ui.music.LocalMusicPlayer
-import com.hippo.ehviewer.ui.music.LocalOpenMusicFolder
-import com.hippo.ehviewer.ui.music.MiniPlayer
-import com.hippo.ehviewer.ui.music.MusicScanSnackbar
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.reader.PendingReaderOpen
 import com.hippo.ehviewer.ui.screen.ExplorerPanelActions
 import com.hippo.ehviewer.ui.screen.ExplorerSidePanelHost
-import com.hippo.ehviewer.ui.screen.FolderExitHistoryActions
 import com.hippo.ehviewer.ui.screen.LocalExplorerPanel
-import com.hippo.ehviewer.ui.screen.LocalFolderExitHistory
-import com.hippo.ehviewer.ui.screen.openMusicFolder
 import com.hippo.ehviewer.ui.screen.openSelectionPlace
-import com.hippo.ehviewer.ui.screen.toggleHistorySection
-import com.hippo.ehviewer.ui.screen.toggleLibraryFlattenMode
 import com.hippo.ehviewer.ui.settings.showNewVersion
 import com.hippo.ehviewer.ui.theme.ThemeSelectorDialog
 import com.hippo.ehviewer.ui.theme.snackbarActionContentColor
@@ -233,25 +218,11 @@ private data class MainNavItem(
 /** Primary main-nav destinations (order = bar/rail order). */
 private val mainNavItems = listOf(
     MainNavItem(
-        LibraryScreenDestination,
-        LibraryScreenDestination,
-        R.string.library,
-        Icons.AutoMirrored.Filled.LibraryBooks,
-        Icons.AutoMirrored.Outlined.LibraryBooks,
-    ),
-    MainNavItem(
         BrowseScreenDestination,
         BrowseScreenDestination,
         R.string.browse,
         Icons.Filled.Explore,
         Icons.Outlined.Explore,
-    ),
-    MainNavItem(
-        HistoryScreenDestination,
-        HistoryScreenDestination,
-        R.string.history,
-        Icons.Filled.History,
-        Icons.Outlined.History,
     ),
     MainNavItem(
         SettingsScreenDestination,
@@ -263,35 +234,6 @@ private val mainNavItems = listOf(
 )
 
 private val mainTabDestinations: Set<DestinationSpec> = mainNavItems.map { it.destination }.toSet()
-
-// Attach only to tab content so the player and side panel can scroll independently.
-@Composable
-private fun mainTabMusicScroll(currentDestination: DestinationSpec?): Modifier {
-    val musicPlayer = LocalMusicPlayer.current
-    if (!musicPlayer.visible || musicPlayer.docked) return Modifier
-    val density = LocalDensity.current
-    val connection = remember(currentDestination, density) {
-        val threshold = with(density) { 24.dp.toPx() }
-        object : NestedScrollConnection {
-            private var distance = 0f
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source != NestedScrollSource.UserInput) return Offset.Zero
-                if (consumed.y * distance < 0f) distance = 0f
-                distance += consumed.y
-                if (available.y > 0f || kotlin.math.abs(distance) >= threshold) {
-                    musicPlayer.hiddenByScroll = available.y <= 0f && distance < 0f
-                    distance = 0f
-                }
-                return Offset.Zero
-            }
-        }
-    }
-    DisposableEffect(connection) {
-        onDispose { musicPlayer.hiddenByScroll = false }
-    }
-    return Modifier.nestedScroll(connection)
-}
 
 /** Destinations that belong under Settings. */
 private val settingsNestedDestinations: Set<DestinationSpec> = setOf(
@@ -320,27 +262,17 @@ private val browseNestedDestinations: Set<DestinationSpec> = setOf(
  */
 private fun selectedMainTab(
     dest: DestinationSpec?,
-    fromHistory: Boolean,
-    fromLibrary: Boolean,
     navController: NavController,
 ): Direction? {
-    if (dest == null) return LibraryScreenDestination
+    if (dest == null) return BrowseScreenDestination
     return when (dest) {
-        LibraryScreenDestination -> LibraryScreenDestination
         BrowseScreenDestination -> BrowseScreenDestination
-        HistoryScreenDestination -> HistoryScreenDestination
         SettingsScreenDestination -> SettingsScreenDestination
         ReaderScreenDestination -> null
-        FolderBrowserScreenDestination, SmbBrowserScreenDestination, WebDavBrowserScreenDestination -> {
-            when {
-                fromHistory -> HistoryScreenDestination
-                fromLibrary -> LibraryScreenDestination
-                else -> BrowseScreenDestination
-            }
-        }
+        FolderBrowserScreenDestination, SmbBrowserScreenDestination, WebDavBrowserScreenDestination ->
+            BrowseScreenDestination
         NetworkScreenDestination -> BrowseScreenDestination
         LibrarySettingsScreenDestination -> {
-            // Opened from Settings hub or Browse gear — prefer Settings if still on stack.
             val hasSettings = navController.currentBackStack.value.any {
                 it.destination.route?.startsWith(SettingsScreenDestination.baseRoute) == true
             }
@@ -367,16 +299,8 @@ private fun shouldShowMainNav(
     return false
 }
 
-private fun ownerTabOf(fromHistory: Boolean, fromLibrary: Boolean): NavTabWindows.Tab = when {
-    fromHistory -> NavTabWindows.Tab.History
-    fromLibrary -> NavTabWindows.Tab.Library
-    else -> NavTabWindows.Tab.Browse
-}
-
 private fun navTabOf(direction: Direction): NavTabWindows.Tab? = when (direction) {
-    LibraryScreenDestination -> NavTabWindows.Tab.Library
     BrowseScreenDestination -> NavTabWindows.Tab.Browse
-    HistoryScreenDestination -> NavTabWindows.Tab.History
     else -> null
 }
 
@@ -391,9 +315,7 @@ private fun isFolderNavDestination(dest: DestinationSpec?): Boolean = when (dest
 /** Back from the folder opened on this tab drops the icon's remembered window. */
 private fun clearNavTabOnReturn(previous: DestinationSpec?, current: DestinationSpec?) {
     val tab = when (current) {
-        LibraryScreenDestination -> NavTabWindows.Tab.Library
         BrowseScreenDestination -> NavTabWindows.Tab.Browse
-        HistoryScreenDestination -> NavTabWindows.Tab.History
         else -> return
     }
     if (!isFolderNavDestination(previous)) return
@@ -406,7 +328,7 @@ private fun showTabRoot(navigator: DestinationsNavigator, direction: Direction) 
     // Tabs are peers (no back relationship). saveState=true + restoreState=false leaves
     // DESTROYED entries in NavHost's AnimatedContent transition → ViewModelStore crash.
     navigator.navigate(direction) {
-        popUpTo(LibraryScreenDestination) {
+        popUpTo(BrowseScreenDestination) {
             saveState = false
         }
         launchSingleTop = true
@@ -423,8 +345,8 @@ private fun recallNavWindow(
 ) {
     ExplorerWindows.setOrigin(
         window.id,
-        fromHistory = tab == NavTabWindows.Tab.History,
-        fromLibrary = tab == NavTabWindows.Tab.Library,
+        fromHistory = false,
+        fromLibrary = false,
     )
     val shown = ExplorerWindows.activate(window.id) ?: return
     val browserSourceId = when (currentDestination) {
@@ -447,7 +369,7 @@ private fun recallNavWindow(
         // makes the next Settings tap restore that folder.
         // saveState must stay false — same DESTROYED-entry crash as showTabRoot.
         val options: com.ramcosta.composedestinations.navigation.DestinationsNavOptionsBuilder.() -> Unit = {
-            popUpTo(LibraryScreenDestination) { saveState = false }
+            popUpTo(BrowseScreenDestination) { saveState = false }
             launchSingleTop = true
             restoreState = false
         }
@@ -520,7 +442,6 @@ private fun MainNavDestinationIcon(
 }
 
 class MainActivity : AppCompatActivity() {
-    internal val musicPlayer get() = (application as com.hippo.ehviewer.EhApplication).musicPlayer
 
     private var shareUrl: String? = null
 
@@ -537,7 +458,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        musicPlayer.videoChanged(OpenFileExternally, false)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -554,7 +474,6 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen().setKeepOnScreenCondition { !initialized }
         super.onCreate(savedInstanceState)
         currentRef = WeakReference(this)
-        musicPlayer.restoreIfOpen()
         // Manifest colorMode=wideColorGamut makes the surface capable of WCG; start in DEFAULT
         // so browse/settings do not pay whole-app WCG cost. Reader requests HDR/WCG on demand.
         setReaderColorMode(hdr = false, wideColor = false)
@@ -565,7 +484,6 @@ class MainActivity : AppCompatActivity() {
             val sideSheetState = rememberDrawerState2(DrawerValue.Closed)
             val snackbarState = remember { SnackbarHostState() }
             val scope = rememberCoroutineScope()
-            val folderExitHistory = remember(scope) { FolderExitHistoryActions(scope) }
             val navController = rememberNavController()
             val navigator = navController.rememberDestinationsNavigator()
             val explorerPanel = remember { ExplorerPanelActions() }
@@ -745,8 +663,6 @@ class MainActivity : AppCompatActivity() {
             val persistMainNav by Settings.persistMainNav.collectAsState()
             val selectedTab = selectedMainTab(
                 currentDestination,
-                fromHistoryArg,
-                fromLibraryArg,
                 navController,
             )
             val showMainNav = shouldShowMainNav(currentDestination, persistMainNav, useRail)
@@ -760,11 +676,10 @@ class MainActivity : AppCompatActivity() {
             }
             val tabReselectActions = remember { mutableMapOf<DestinationSpec, () -> Unit>() }
             fun onMainNavClick(item: MainNavItem) {
-                if (isFolderNavDestination(currentDestination)) folderExitHistory.record()
                 val tab = navTabOf(item.direction)
-                if (isFolderNavDestination(currentDestination) && tab != ownerTabOf(fromHistoryArg, fromLibraryArg)) {
+                if (isFolderNavDestination(currentDestination) && tab != NavTabWindows.Tab.Browse) {
                     ExplorerWindows.activeId?.let { id ->
-                        NavTabWindows.claim(ownerTabOf(fromHistoryArg, fromLibraryArg), id)
+                        NavTabWindows.claim(NavTabWindows.Tab.Browse, id)
                     }
                 }
                 if (tab != null) {
@@ -783,32 +698,17 @@ class MainActivity : AppCompatActivity() {
                         }
                         return
                     }
-                    when {
-                        item.direction == BrowseScreenDestination &&
-                            currentDestination == BrowseScreenDestination -> {
-                            explorerPanel.toggle()
-                            return
-                        }
-                        item.direction == LibraryScreenDestination &&
-                            currentDestination == LibraryScreenDestination -> {
-                            tabReselectActions[item.destination]?.invoke()
-                            return
-                        }
-                        item.direction == HistoryScreenDestination &&
-                            currentDestination == HistoryScreenDestination -> {
-                            tabReselectActions[item.destination]?.invoke()
-                            toggleHistorySection()
-                            return
-                        }
+                    if (item.direction == BrowseScreenDestination &&
+                        currentDestination == BrowseScreenDestination
+                    ) {
+                        explorerPanel.toggle()
+                        return
                     }
                     explorerPanel.close()
                     showTabRoot(navigator, item.direction)
                     return
                 }
                 explorerPanel.close()
-                // Settings is not a window tab. restoreState would bring back a folder
-                // that was left on top of Settings, and the folder's origin would keep
-                // Library selected.
                 if (selectedTab == item.direction) {
                     navigator.popBackStack(item.direction, inclusive = false)
                     return
@@ -826,11 +726,9 @@ class MainActivity : AppCompatActivity() {
                         ?.let { WebDavBrowserScreenDestination.argsFrom(it).sourceId }
                 else -> null
             }
-            SideEffect { musicPlayer.forceDock = !useRail && !isFolderNavDestination(currentDestination) }
             CompositionLocalProvider(
                 LocalTabReselectActions provides tabReselectActions,
                 LocalExplorerPanel provides explorerPanel,
-                LocalFolderExitHistory provides folderExitHistory,
                 LocalNavDrawerState provides navDrawerState,
                 LocalSideSheetState provides sideSheetState,
                 LocalDrawerHandle provides drawerHandle,
@@ -839,23 +737,7 @@ class MainActivity : AppCompatActivity() {
                 LocalSnackBarFabPadding provides animateDpAsState(snackbarFabPadding, label = "SnackbarFabPadding"),
                 LocalWindowSizeClass provides windowSizeClass,
                 LocalShowNavShortcutFab provides showNavShortcutFab,
-                LocalMusicPlayer provides musicPlayer,
-                LocalOpenMusicFolder provides { target ->
-                    if (musicPlayer.docked) explorerPanel.close()
-                    musicPlayer.expanded = false
-                    scope.launch {
-                        val opened = with(navigator) {
-                            openMusicFolder(
-                                target,
-                                fromHistory = selectedTab == HistoryScreenDestination,
-                                fromLibrary = selectedTab == LibraryScreenDestination,
-                            )
-                        }
-                        if (!opened) snackbarState.showSnackbar(getString(R.string.history_unavailable))
-                    }
-                },
             ) {
-                com.hippo.ehviewer.ui.music.UsbHostWarning(musicPlayer)
                 // Explorer and its docked player can cover the bottom navigation bar.
                 ExplorerSidePanelHost(
                     gesturesEnabled = explorerGesture.isNotEmpty(),
@@ -878,7 +760,6 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 },
                             ) {
-                                MusicScanSnackbar()
                                 BrowseSaveSnackbars()
                                 UploadTransferBars()
                                 FolderSelectBars(
@@ -936,11 +817,6 @@ class MainActivity : AppCompatActivity() {
                                                 MainNavDestinationIcon(
                                                     item = item,
                                                     selected = selected,
-                                                    onLongClick = if (item.direction == LibraryScreenDestination) {
-                                                        { toggleLibraryFlattenMode() }
-                                                    } else {
-                                                        null
-                                                    },
                                                 )
                                             },
                                             label = {
@@ -984,11 +860,6 @@ class MainActivity : AppCompatActivity() {
                                                     MainNavDestinationIcon(
                                                         item = item,
                                                         selected = selected,
-                                                        onLongClick = if (item.direction == LibraryScreenDestination) {
-                                                            { toggleLibraryFlattenMode() }
-                                                        } else {
-                                                            null
-                                                        },
                                                     )
                                                 },
                                                 label = {
@@ -1009,32 +880,15 @@ class MainActivity : AppCompatActivity() {
                                 enabled = drawerEnabled,
                             ) {
                                 Box(Modifier.fillMaxSize()) {
-                                    val tabScroll = if (!useRail && currentDestination in mainTabDestinations) {
-                                        mainTabMusicScroll(currentDestination)
-                                    } else {
-                                        Modifier
-                                    }
-                                    SharedTransitionLayout(modifier = tabScroll) {
+                                    SharedTransitionLayout {
                                         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-                                            val start = LibraryScreenDestination
+                                            val start = BrowseScreenDestination
                                             DestinationsNavHost(
                                                 navGraph = NavGraphs.root,
                                                 start = start,
                                                 defaultTransitions = rememberEhNavAnim(),
                                                 navController = navController,
                                             )
-                                        }
-                                    }
-                                    if (currentDestination != ReaderScreenDestination) {
-                                        androidx.compose.runtime.key(musicPlayer.dockSwipeId) {
-                                            androidx.compose.animation.AnimatedVisibility(
-                                                visible = (!musicPlayer.docked || musicPlayer.previewing) && !musicPlayer.hiddenByScroll,
-                                                modifier = Modifier.align(Alignment.BottomEnd),
-                                                enter = androidx.compose.animation.slideInVertically { it },
-                                                exit = androidx.compose.animation.slideOutVertically { it },
-                                            ) {
-                                                MiniPlayer(musicPlayer, Modifier, wide = useRail)
-                                            }
                                         }
                                     }
                                 }

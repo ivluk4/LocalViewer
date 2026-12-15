@@ -130,26 +130,6 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState()),
         ) {
-            val stripAds = Settings.stripExtraneousAds.asMutableState()
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_block_extraneous_ads),
-                state = stripAds,
-            )
-            AnimatedVisibility(visible = stripAds.value) {
-                LauncherPreference(
-                    title = stringResource(id = R.string.settings_ads_placeholder),
-                    contract = ActivityResultContracts.PickVisualMedia(),
-                    key = PickVisualMediaRequest(mediaType = ImageOnly),
-                ) { uri ->
-                    withIOContext {
-                        if (uri != null) {
-                            uri.toOkioPath() sendTo AdsPlaceholderFile
-                        } else {
-                            AdsPlaceholderFile.delete()
-                        }
-                    }
-                }
-            }
             SwitchPreference(
                 title = stringResource(id = R.string.settings_advanced_save_crash_log),
                 summary = stringResource(id = R.string.settings_advanced_save_crash_log_summary),
@@ -173,7 +153,6 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 }
             }
             val disableNetworkCache = Settings.disableReaderNetworkCache.asMutableState()
-            val allowNetworkCacheArchives = Settings.readerAllowNetworkCacheArchives.asMutableState()
             val networkCacheCompression = Settings.readerNetworkCacheCompression.asMutableState()
             SwitchPreference(
                 title = stringResource(id = R.string.settings_advanced_disable_reader_network_cache),
@@ -181,18 +160,12 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 state = disableNetworkCache,
             )
             AnimatedVisibility(visible = disableNetworkCache.value) {
-                Column {
-                    SwitchPreference(
-                        title = stringResource(id = R.string.settings_reader_allow_network_cache_raw),
-                        state = Settings.readerAllowNetworkCacheRaw.asMutableState(),
-                    )
-                    SwitchPreference(
-                        title = stringResource(id = R.string.settings_reader_allow_network_cache_archives),
-                        state = allowNetworkCacheArchives,
-                    )
-                }
+                SwitchPreference(
+                    title = stringResource(id = R.string.settings_reader_allow_network_cache_raw),
+                    state = Settings.readerAllowNetworkCacheRaw.asMutableState(),
+                )
             }
-            AnimatedVisibility(visible = !disableNetworkCache.value || allowNetworkCacheArchives.value) {
+            AnimatedVisibility(visible = !disableNetworkCache.value) {
                 Column {
                     SimpleMenuPreferenceInt(
                         title = stringResource(id = R.string.settings_reader_network_cache_compression),
@@ -250,17 +223,6 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 entry = com.hippo.ehviewer.R.array.thumbnail_convert_slots_entries,
                 entryValueRes = com.hippo.ehviewer.R.array.thumbnail_convert_slots_entry_values,
                 state = thumbnailConvertSlots,
-            )
-            val archiveExtractSlots = Settings.archiveExtractSlots.asMutableState()
-            SimpleMenuPreferenceInt(
-                title = stringResource(R.string.settings_archive_extract_slots),
-                summary = stringResource(
-                    R.string.settings_archive_extract_slots_summary,
-                    archiveExtractSlots.value,
-                ),
-                entry = com.hippo.ehviewer.R.array.archive_extract_slots_entries,
-                entryValueRes = com.hippo.ehviewer.R.array.archive_extract_slots_entry_values,
-                state = archiveExtractSlots,
             )
             SwitchPreference(
                 title = stringResource(R.string.settings_thumbnail_memory_budget),
@@ -377,11 +339,6 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 state = Settings.webDavInsecureTls.asMutableState(),
             )
             SwitchPreference(
-                title = stringResource(id = R.string.settings_advanced_unlimit_foreground_service),
-                summary = stringResource(id = R.string.settings_advanced_unlimit_foreground_service_summary),
-                state = Settings.streamKeepAliveUnlimited.asMutableState(),
-            )
-            SwitchPreference(
                 title = stringResource(id = R.string.settings_advanced_task_foreground_service),
                 state = Settings.browseTaskForegroundService.asMutableState(),
             )
@@ -436,15 +393,11 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                     }
                 }
             }
-            Preference(title = stringResource(id = R.string.open_by_default)) {
-                openByDefaultSettings()
-            }
             val settingsReset = stringResource(R.string.settings_reset_to_defaults_done)
             Preference(
                 title = stringResource(R.string.settings_reset_to_defaults),
             ) {
                 launch {
-                    withIOContext { EhDB.clearHistoryHiddenByFolderMarks() }
                     Settings.resetToDefaults()
                     launchSnackbar(settingsReset)
                     setAppLanguage("system")

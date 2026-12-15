@@ -54,7 +54,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.ExoTimeoutException
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
-import com.ehviewer.core.database.model.ProgressInfo
 import com.ehviewer.core.preferences.MutableSnapshot
 import com.ehviewer.core.util.logcat
 import com.ehviewer.core.util.withIOContext
@@ -66,8 +65,6 @@ import com.hippo.ehviewer.image.hdr.StillExportTarget
 import com.hippo.ehviewer.library.isMedia3UnsupportedVideoFileName
 import com.hippo.ehviewer.provider.StreamDocumentProvider
 import com.hippo.ehviewer.provider.StreamDocumentRegistry
-import com.hippo.ehviewer.ui.music.UsbDirectProcessor
-import com.hippo.ehviewer.ui.music.usbAudioDevice
 import com.hippo.ehviewer.ui.player.CurrentNetworkVideoPlay
 import com.hippo.ehviewer.ui.player.DeinterlaceMode
 import com.hippo.ehviewer.ui.player.FieldOrder
@@ -86,7 +83,6 @@ import com.hippo.ehviewer.ui.player.VideoLoopMode
 import com.hippo.ehviewer.ui.player.applyVideoSubtitleDefault
 import com.hippo.ehviewer.ui.player.audioBoostFolder
 import com.hippo.ehviewer.ui.player.isHiddenForFrameGrab
-import com.hippo.ehviewer.ui.player.progressGid
 import com.hippo.ehviewer.ui.player.restoreSiblingTrack
 import com.hippo.ehviewer.ui.player.restoreVideoTrack
 import com.hippo.ehviewer.ui.player.saveVideoFrame
@@ -151,13 +147,6 @@ class VideoPlayerActivity : AppCompatActivity() {
     private var pipControlRegistered = false
     private var grabbingFrame = false
 
-    /** Gallery id of the file currently loaded. Same row as reader progress. */
-    private var progressGid = 0L
-
-    /** Non-zero until stored progress and track choices have been applied. */
-    private var pendingResumeGid = 0L
-    private var resumeProgress: ProgressInfo? = null
-    private var readProgressJob: Job? = null
     private var pendingTrackDefaults = false
     private var siblingAudioChoice: SiblingTrackChoice? = null
     private var siblingSubtitleChoice: SiblingTrackChoice? = null
@@ -166,11 +155,6 @@ class VideoPlayerActivity : AppCompatActivity() {
     private var savedSubtitleTrack: String? = null
     private val manualTrackChoicesBeforeRestore = mutableSetOf<Int>()
     private var subtitleHistory = ""
-
-    private val progressSaveRunnable = Runnable {
-        savePlaybackProgress()
-        if (player?.isPlaying == true) scheduleProgressSave()
-    }
 
     private val pipControlReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -194,7 +178,6 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        (application as com.hippo.ehviewer.EhApplication).musicPlayer.videoChanged(this, true)
         subtitleHistory = Settings.media3SubtitleHistory.value
         requestedHdrMode = Settings.media3HdrToneMapping.value
         loopMode = VideoLoopMode.entries.getOrNull(Settings.media3VideoLoopMode.value) ?: VideoLoopMode.NEXT
@@ -256,7 +239,6 @@ class VideoPlayerActivity : AppCompatActivity() {
         val previousSource = currentSource()
         val nextSubtitleTokens = intent.getStringArrayExtra(EXTRA_SUBTITLE_TOKENS)?.toList().orEmpty()
         val oldSubtitleTokens = subtitleTokens
-        savePlaybackProgress()
         try {
             playPrepared(
                 uri = playUri,
@@ -278,7 +260,6 @@ class VideoPlayerActivity : AppCompatActivity() {
         subtitleTokens = nextSubtitleTokens
         playlistSessionId = nextSession
         playlistIndex = nextIndex
-        armResume(nextSource)
         if (oldToken != null && oldToken != token) StreamDocumentRegistry.remove(oldToken)
         oldSubtitleTokens.filterNot(nextSubtitleTokens::contains).forEach(StreamDocumentRegistry::remove)
         if (replacePlaylist && oldPlaylist != null && oldPlaylist != playlistSessionId) {
@@ -316,13 +297,10 @@ class VideoPlayerActivity : AppCompatActivity() {
             setPlayerMediaVolume((fraction * audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt())
             updateVolumeButton()
         }
-        // Resume seeks once duration is known. Starting here would play from 0 first.
-        if (pendingResumeGid == 0L) player?.playWhenReady = true
+        player?.playWhenReady = true
     }
 
     override fun onStop() {
-        playerView?.removeCallbacks(progressSaveRunnable)
-        savePlaybackProgress()
         // PiP stays started. Pausing here would freeze the small window.
         if (!isInPictureInPictureMode) {
             PlaybackFocus.cancel(player)
@@ -370,7 +348,6 @@ class VideoPlayerActivity : AppCompatActivity() {
         InternalVideoPlaylistRegistry.remove(playlistSessionId)
         playlistSessionId = null
         playerView = null
-        (application as com.hippo.ehviewer.EhApplication).musicPlayer.videoChanged(this, false)
         super.onDestroy()
     }
 
@@ -445,7 +422,6 @@ class VideoPlayerActivity : AppCompatActivity() {
                     }
                 }
             }
-            savePlaybackProgress()
         }
         findViewById<ImageButton>(R.id.video_playlist).apply {
             tooltipText = contentDescription
@@ -515,7 +491,7 @@ class VideoPlayerActivity : AppCompatActivity() {
     private fun showDownmixingMenu(anchor: View) {
         val labels = resources.getStringArray(R.array.media3_audio_downmixing_entries)
         val modes = resources.getIntArray(R.array.media3_audio_downmixing_values)
-        val options = modes.indices.filter { Build.VERSION.SDK_INT >= 34 || modes[it] != Settings.MEDIA3_AUDIO_USB_DIRECT }
+        val options = modes.indices.filter { modes[it] != Settings.MEDIA3_AUDIO_USB_DIRECT }
         playerView?.showControlMenu(anchor, options.map { labels[it] }, options.indexOf(modes.indexOf(playerAudioMode)), wrapText = true) { index ->
             val mode = modes[options[index]]
             if (mode == playerAudioMode || restartCurrentMediaItem(playerHdrMode, mode)) {
@@ -987,14 +963,10 @@ class VideoPlayerActivity : AppCompatActivity() {
         changingItem = true
         PlaybackFocus.cancel(player)
         updatePlaylistButtons()
-        savePlaybackProgress()
         lifecycleScope.launch {
             try {
                 switchToPrepared(target, source, OpenFileExternally.prepareInternalVideo(source))
                 if (showFilename) showPlayerToast(source.displayName)
-                // Next/prev (and end-of-file auto-next) skips browse open — record here.
-                // Parent browse-dir pin is bumped inside putHistoryInfo.
-                OpenFileExternally.scheduleRecordVideoPlaybackHistory(source)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -1035,7 +1007,6 @@ class VideoPlayerActivity : AppCompatActivity() {
         playlistIndex = index
         if (oldToken != prepared.token) oldToken?.let(StreamDocumentRegistry::remove)
         oldSubtitleTokens.filterNot(prepared.subtitleTokens::contains).forEach(StreamDocumentRegistry::remove)
-        armResume(source)
     }
 
     private fun playPrepared(
@@ -1048,12 +1019,6 @@ class VideoPlayerActivity : AppCompatActivity() {
         inheritTracks: Boolean,
         boostFolder: String?,
     ) {
-        // Drop the previous file's id before prepare callbacks, so a reset position
-        // is not written over the progress just saved for that file.
-        progressGid = 0L
-        pendingResumeGid = 0L
-        readProgressJob?.cancel()
-        resumeProgress = null
         pendingTrackDefaults = true
         manualTrackChoicesBeforeRestore.clear()
         val previous = player.takeIf { inheritTracks }
@@ -1152,26 +1117,13 @@ class VideoPlayerActivity : AppCompatActivity() {
     ) {
         val previous = player
         val attributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
-        val usb = if (audioOutputMode == Settings.MEDIA3_AUDIO_USB_DIRECT && Build.VERSION.SDK_INT >= 34 && boostDb == 0 &&
-            (previous?.playbackParameters?.speed ?: 1f) == 1f
-        ) {
-            audioManager.usbAudioDevice()
-        } else {
-            null
-        }
-        val direct = usb?.let {
-            UsbDirectProcessor(audioManager, it, attributes) { message, detail ->
-                lifecycleScope.launch { showPlayerToast(getString(message, detail)) }
-            }
-        }
-        // Device downmixing is the fallback when USB Direct cannot be used.
         val audioMode = when {
             audioOutputMode == Settings.MEDIA3_AUDIO_USB_DIRECT -> Settings.MEDIA3_AUDIO_DEVICE
             audioOutputMode == Settings.MEDIA3_AUDIO_PASSTHROUGH && boostDb > 0 -> Settings.MEDIA3_AUDIO_DEVICE
             else -> audioOutputMode
         }
         val boost = if (boostDb > 0) Media3AudioBoostProcessor(boostDb) else null
-        val renderersFactory = Media3AudioRenderersFactory(this, audioMode, hdrMode, deinterlace, fieldOrder, boost, direct)
+        val renderersFactory = Media3AudioRenderersFactory(this, audioMode, hdrMode, deinterlace, fieldOrder, boost)
         val builder = ExoPlayer.Builder(this, renderersFactory)
             .setPlaybackLooper(playbackThread.value.looper)
             .setAudioAttributes(attributes, true)
@@ -1184,7 +1136,6 @@ class VideoPlayerActivity : AppCompatActivity() {
             .setDataSourceFactory(sources)
             .setSubtitleParserFactory(subtitles)
         val exo = builder.setMediaSourceFactory(mediaSourceFactory).build()
-        if (usb != null) exo.setPreferredAudioDevice(usb)
         val defaultTracks = exo.trackSelectionParameters
         exo.addListener(
             object : Player.Listener {
@@ -1230,26 +1181,13 @@ class VideoPlayerActivity : AppCompatActivity() {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (player !== exo) return
                     updatePipParams()
-                    if (isPlaying) {
-                        scheduleProgressSave()
-                    } else {
-                        playerView?.removeCallbacks(progressSaveRunnable)
-                        savePlaybackProgress()
-                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (player !== exo) return
-                    if (playbackState == Player.STATE_READY) tryResume()
+                    if (playbackState == Player.STATE_READY) applyDefaultTracks()
                     if (playbackState == Player.STATE_ENDED) onVideoEnded(exo)
                     updatePipParams()
-                }
-
-                override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
-                    if (player !== exo || audioOutputMode != Settings.MEDIA3_AUDIO_USB_DIRECT || boostDb > 0) return
-                    if ((playbackParameters.speed == 1f && audioManager.usbAudioDevice() != null) != (direct != null)) {
-                        playerView?.post { if (player === exo) restartCurrentMediaItem(hdrMode) }
-                    }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -1268,16 +1206,6 @@ class VideoPlayerActivity : AppCompatActivity() {
                         softwareAvchdUri = uri
                         Log.w("VideoPlayer", "Retrying AVCHD with FFmpeg video decoding", error)
                         if (restartCurrentMediaItem(hdrMode)) return
-                    }
-                    if (player === exo && direct?.isActive == true &&
-                        error.errorCode in listOf(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)
-                    ) {
-                        playerView?.post {
-                            if (player === exo && restartCurrentMediaItem(hdrMode, Settings.MEDIA3_AUDIO_DEVICE)) {
-                                showPlayerToast(getString(R.string.music_direct_stalled))
-                            }
-                        }
-                        return
                     }
                     val timeoutReason = when (val cause = error.cause) {
                         is StuckPlayerException -> "watchdog timeout (${cause.message})"
@@ -1386,43 +1314,18 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     private fun currentSource(): InternalVideoSource? = InternalVideoPlaylistRegistry.get(playlistSessionId)?.items?.getOrNull(playlistIndex)
 
-    private fun armResume(source: InternalVideoSource?) {
-        val gid = source?.progressGid() ?: return
-        progressGid = gid
-        pendingResumeGid = gid
-        readProgressJob = lifecycleScope.launch {
-            val saved = progressIo.withLock {
-                try {
-                    EhDB.getVideoProgress(gid)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w("VideoPlayer", "Unable to read video progress", e)
-                    null
-                }
-            }
-            resumeProgress = saved ?: ProgressInfo(gid, 0)
-            tryResume()
-        }
-    }
-
-    private fun tryResume() {
+    private fun applyDefaultTracks() {
         val exo = player ?: return
-        val saved = resumeProgress
-        if (exo.playbackState != Player.STATE_READY || (pendingResumeGid != 0L && pendingResumeGid != saved?.gid)) return
+        if (exo.playbackState != Player.STATE_READY) return
         if (pendingTrackDefaults) {
             pendingTrackDefaults = false
-            savedSubtitleTrack = saved?.subtitleTrack
             val parameters = exo.trackSelectionParameters.buildUpon()
-            if (C.TRACK_TYPE_AUDIO !in manualTrackChoicesBeforeRestore &&
-                !parameters.restoreSiblingTrack(exo, C.TRACK_TYPE_AUDIO, siblingAudioChoice)
-            ) {
-                parameters.restoreVideoTrack(exo, C.TRACK_TYPE_AUDIO, saved?.audioTrack)
+            if (C.TRACK_TYPE_AUDIO !in manualTrackChoicesBeforeRestore) {
+                parameters.restoreSiblingTrack(exo, C.TRACK_TYPE_AUDIO, siblingAudioChoice)
             }
             if (C.TRACK_TYPE_TEXT !in manualTrackChoicesBeforeRestore) {
                 subtitleChoiceFromHistory = when {
                     parameters.restoreSiblingTrack(exo, C.TRACK_TYPE_TEXT, siblingSubtitleChoice) -> siblingSubtitleFromHistory
-                    parameters.restoreVideoTrack(exo, C.TRACK_TYPE_TEXT, saved?.subtitleTrack) -> false
                     else -> parameters.applyVideoSubtitleDefault(exo, subtitleHistory)
                 }
             }
@@ -1430,68 +1333,10 @@ class VideoPlayerActivity : AppCompatActivity() {
             siblingSubtitleChoice = null
             exo.trackSelectionParameters = parameters.build()
         }
-        if (saved == null) {
-            manualTrackChoicesBeforeRestore.clear()
-            return
-        }
-        resumeProgress = null
-
-        val duration = exo.duration
-        val mode = Settings.media3PlaybackResume.value
-        if (duration != C.TIME_UNSET && mode != Settings.MEDIA3_RESUME_OFF &&
-            (mode != Settings.MEDIA3_RESUME_AUTO || duration > RESUME_AUTO_MIN_MS) &&
-            saved.page.toLong() in 1_000L until (duration - RESUME_END_MARGIN_MS)
-        ) {
-            exo.seekTo(saved.page.toLong())
-        }
-        pendingResumeGid = 0L
-        if (manualTrackChoicesBeforeRestore.isNotEmpty()) savePlaybackProgress()
         manualTrackChoicesBeforeRestore.clear()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || isInPictureInPictureMode) {
             exo.playWhenReady = true
         }
-    }
-
-    private fun scheduleProgressSave() {
-        val view = playerView ?: return
-        view.removeCallbacks(progressSaveRunnable)
-        view.postDelayed(progressSaveRunnable, PROGRESS_SAVE_INTERVAL_MS)
-    }
-
-    private fun savePlaybackProgress() {
-        val gid = progressGid
-        if (gid == 0L || pendingResumeGid == gid) return
-        val exo = player ?: return
-        if (exo.isScrubbingModeEnabled || exo.currentTracks.isEmpty) return
-        val progress = ProgressInfo(
-            gid,
-            storedPositionMs(exo),
-            videoTrackKey(exo, C.TRACK_TYPE_AUDIO),
-            if (subtitleChoiceFromHistory) savedSubtitleTrack else videoTrackKey(exo, C.TRACK_TYPE_TEXT),
-        )
-        val source = currentSource()
-        lifecycleScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            withNonCancellableContext {
-                progressIo.withLock {
-                    runCatching {
-                        if (source != null && EhDB.loadGalleryInfo(gid) == null) {
-                            OpenFileExternally.recordVideoPlaybackHistory(source)
-                        }
-                        EhDB.putVideoProgress(progress)
-                    }.onFailure { Log.w("VideoPlayer", "Unable to save video progress", it) }
-                }
-            }
-        }
-    }
-
-    private fun storedPositionMs(exo: Player): Int {
-        val position = exo.currentPosition
-        if (position < 1_000L) return 0
-        val duration = exo.duration
-        if (duration > 0L && duration != C.TIME_UNSET && position >= duration - RESUME_END_MARGIN_MS) {
-            return 0
-        }
-        return position.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
 
     private fun enterPip() {
@@ -1646,14 +1491,10 @@ class VideoPlayerActivity : AppCompatActivity() {
         const val EXTRA_PLAYLIST_SESSION = "playlist_session"
         const val EXTRA_PLAYLIST_INDEX = "playlist_index"
 
-        private val progressIo = Mutex()
         private val sessionAudioBoostByFolder = mutableMapOf<String, Int>()
 
         private const val CONTROLLER_TIMEOUT_MS = 2_800
-        private const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
         private const val PLAYLIST_TOAST_MIN_DURATION_MS = 10 * 60_000L
-        private const val RESUME_AUTO_MIN_MS = 3 * 60 * 1000L
-        private const val RESUME_END_MARGIN_MS = 3_000L
         private const val ACTION_PIP_PLAY_PAUSE = "com.hippo.ehviewer.action.PIP_PLAY_PAUSE"
         private const val ACTION_PIP_PREVIOUS = "com.hippo.ehviewer.action.PIP_PREVIOUS"
         private const val ACTION_PIP_NEXT = "com.hippo.ehviewer.action.PIP_NEXT"

@@ -164,13 +164,6 @@ fun BrowseItemOverflowButton(
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackBarHostState.current
     val saveTransfer = rememberSaveToTransferPicker()
-    val useTrashBin by Settings.useTrashBin.collectAsState()
-    val enableFileDeletion by Settings.enableFileDeletion.collectAsState()
-    val removalSource = actions.removalSource ?: actions.uploadSource
-    val galleryRemoval = actions.kind == BrowseOverflowKind.Gallery
-    val removalAction = if (useTrashBin) FileRemovalAction.Trash else FileRemovalAction.Delete
-    val confirmDelete = rememberNetworkDeleteConfirmation(removalAction)
-    val confirmEmptyTrash = rememberNetworkDeleteConfirmation(FileRemovalAction.EmptyTrash)
     val explorer = LocalExplorerPanel.current
     val galleryConvert = galleryConversionRoot(actions)
     val resolvedGallery = resolvedGalleryConversion(actions)
@@ -481,90 +474,11 @@ fun BrowseItemOverflowButton(
                     }
                 },
             )
-            if (actions.uploadSource != null || actions.resolveUpload != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.transfer_upload_action)) },
-                    onClick = { beginUpload(saveQuick = false) },
-                )
-            }
-            if (enableFileDeletion && removalSource?.let {
-                    com.hippo.ehviewer.library.canRemoveItem(it, removalAction)
-                } == true
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (removalAction == FileRemovalAction.Trash) R.string.action_trash else R.string.delete)) },
-                    onClick = {
-                        expanded = false
-                        removalSource.let { source ->
-                            scope.launch {
-                                val files = collectTransferFilesForAction(
-                                    listOf(
-                                        com.hippo.ehviewer.library.TransferFile(
-                                            source,
-                                            actions.selectTitle ?: source.path.substringAfterLast('/'),
-                                            actions.selectFolder,
-                                            actions.listLine?.sizeBytes ?: -1L,
-                                            actions.listLine?.lastModifiedMs ?: 0L,
-                                            galleryImageNames = actions.galleryImageNames,
-                                        ) to galleryRemoval,
-                                    ),
-                                    snackbar,
-                                    context,
-                                    if (removalAction == FileRemovalAction.Trash) GalleryFileAction.Trash else GalleryFileAction.Delete,
-                                ) ?: return@launch
-                                confirmDelete(files)
-                            }
-                        }
-                    },
-                )
-            }
-            if (removalSource?.let { com.hippo.ehviewer.library.canRestore(it) } == true) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_restore_from_trash)) },
-                    onClick = {
-                        expanded = false
-                        val source = requireNotNull(removalSource)
-                        UploadTransfers.delete(
-                            listOf(uploadRoot(source, actions.selectTitle ?: source.path.substringAfterLast('/'), actions.selectFolder, -1L, 0L)),
-                            FileRemovalAction.Restore,
-                        )
-                    },
-                )
-            }
-            if (enableFileDeletion && actions.selectFolder && removalSource?.let { com.hippo.ehviewer.library.canRemove(it, FileRemovalAction.EmptyTrash) } == true) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_empty_trash)) },
-                    onClick = {
-                        expanded = false
-                        confirmEmptyTrash(
-                            listOf(
-                                com.hippo.ehviewer.library.TransferFile(
-                                    requireNotNull(removalSource),
-                                    actions.selectTitle ?: ".trash",
-                                    true,
-                                    -1L,
-                                    0L,
-                                ),
-                            ),
-                        )
-                    },
-                )
-            }
-            if (canConvert) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.convert_to)) },
-                    onClick = { convertMenu = true },
-                )
-            }
             if (actions.onOpenInNewTab != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.browse_open_in_new_tab)) },
                     onClick = { run(actions.onOpenInNewTab) },
                 )
-            }
-            actions.onSaveMusicFolder?.let { save ->
-                DropdownMenuItem(text = { Text(stringResource(AppR.string.music_as_playlist)) }, onClick = { run { save(false) } })
-                DropdownMenuItem(text = { Text(stringResource(AppR.string.music_as_artist)) }, onClick = { run { save(true) } })
             }
             if (actions.onSaveToPaths != null) {
                 DropdownMenuItem(
@@ -572,22 +486,10 @@ fun BrowseItemOverflowButton(
                     onClick = { run(actions.onSaveToPaths) },
                 )
             }
-            if (actions.uploadSource != null || actions.resolveUpload != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browse_save_to_upload)) },
-                    onClick = { beginUpload(saveQuick = true) },
-                )
-            }
             if (actions.onShare != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.share)) },
                     onClick = { run(actions.onShare) },
-                )
-            }
-            if (actions.onShareViaHttp != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browse_share_via_http)) },
-                    onClick = { run(actions.onShareViaHttp) },
                 )
             }
             DropdownMenuItem(

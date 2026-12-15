@@ -75,7 +75,7 @@ internal data class UploadState(
     val rows: List<UploadRow> = emptyList(),
     val destination: TransferLocation? = null,
     val destinationLabel: String = "",
-    val conflictPolicy: TransferConflictPolicy = TransferConflictPolicy.fromPreference(Settings.uploadConflictPolicy.value, Settings.uploadSkipExisting.value).allowed(Settings.enableFileDeletion.value),
+    val conflictPolicy: TransferConflictPolicy = TransferConflictPolicy.fromPreference(Settings.uploadConflictPolicy.value, Settings.uploadSkipExisting.value).allowed(false),
     val preserveDate: Boolean = Settings.uploadPreserveDate.value,
     val conflictDialog: Boolean = Settings.uploadConflictDialog.value,
     val background: Boolean = Settings.browseTaskForegroundService.value,
@@ -199,15 +199,8 @@ internal object UploadTransfers {
     val conflict = _conflict.asStateFlow()
 
     init {
-        scope.launch {
-            Settings.enableFileDeletion.valueFlow().collect { enabled ->
-                if (!enabled) {
-                    if (Settings.uploadConflictPolicy.value == TransferConflictPolicy.Replace.ordinal) {
-                        Settings.uploadConflictPolicy.value = TransferConflictPolicy.Skip.ordinal
-                    }
-                    _jobs.value.forEach { job -> job.state.update { it.copy(conflictPolicy = it.conflictPolicy.allowed(false)) } }
-                }
-            }
+        if (Settings.uploadConflictPolicy.value == TransferConflictPolicy.Replace.ordinal) {
+            Settings.uploadConflictPolicy.value = TransferConflictPolicy.Skip.ordinal
         }
     }
 
@@ -230,7 +223,7 @@ internal object UploadTransfers {
     }
 
     fun resolveConflict(request: UploadConflict, policy: TransferConflictPolicy, always: Boolean) {
-        request.decision.complete(TransferConflictDecision(policy.allowed(Settings.enableFileDeletion.value), always))
+        request.decision.complete(TransferConflictDecision(policy.allowed(false), always))
     }
     var panelId by mutableStateOf<Long?>(null)
     var destinationJobId by mutableStateOf<Long?>(null)
@@ -346,52 +339,12 @@ internal object UploadTransfers {
         return job
     }
 
-    /** Selection/folder jobs are prepared for review and wait for an explicit Start. */
-    fun delete(files: List<TransferFile>, action: FileRemovalAction = FileRemovalAction.Trash, review: Boolean = false): Boolean {
-        if (action != FileRemovalAction.Restore && !Settings.enableFileDeletion.value) return false
-        val roots = trashSelectionRoots(if (action == FileRemovalAction.Restore || action == FileRemovalAction.EmptyTrash) files else removalTargets(files))
-        if (roots.isEmpty()) return false
-        if (roots.any { !canRemoveFile(it, action) }) {
-            scope.launch(Dispatchers.Main.immediate) {
-                Toast.makeText(appCtx, R.string.transfer_delete_trash_protected, Toast.LENGTH_LONG).show()
-            }
-            return false
-        }
-        val lease = acquireSources(
-            roots.map { it.source },
-            deleting = true,
-            destinations = if (action == FileRemovalAction.Restore) roots.mapNotNull { restoreLocation(it.source) } else emptyList(),
-        ) ?: return false
-        val needsReview = review || removalRequiresPanel(roots, action)
-        val job = UploadJob(ids.getAndIncrement(), roots.first().relative, deleting = true, removalAction = action)
-        job.state.value = job.state.value.copy(
-            phase = if (needsReview) UploadPhase.Preparing else UploadPhase.Ready,
-            deleting = true,
-            autoFinish = Settings.deletionAutoFinish.value,
-            rows = roots.map { UploadRow(it) },
-            destinationLabel = if (action != FileRemovalAction.EmptyTrash && roots.any { removalActionFor(it, action) == FileRemovalAction.Trash }) ".trash/${LocalDate.now()}" else "",
-        )
-        _jobs.update { it + job }
-        if (needsReview) {
-            panelId = job.id
-            job.worker = scope.launch {
-                try {
-                    val collected = collectRemovalFiles(roots, action, job.control::checkpoint)
-                    job.control.checkpoint()
-                    job.state.update { it.copy(phase = UploadPhase.Ready, rows = collected.map { file -> UploadRow(file) }) }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Throwable) {
-                    logcat("FileDelete", error)
-                    job.state.update { it.copy(phase = UploadPhase.Failed, error = error.message) }
-                }
-            }
-            trackWorker(job, lease, notifyDeletion = false)
-        } else {
-            startDelete(job, lease)
-        }
-        return true
-    }
+    /** Read-only mode: deletion, trash, and restore are disabled. */
+    fun delete(
+        @Suppress("UNUSED_PARAMETER") files: List<TransferFile>,
+        @Suppress("UNUSED_PARAMETER") action: FileRemovalAction = FileRemovalAction.Trash,
+        @Suppress("UNUSED_PARAMETER") review: Boolean = false,
+    ): Boolean = false
 
     private fun acquireSources(sources: List<TransferLocation>, deleting: Boolean, destinations: List<TransferLocation> = emptyList(), job: UploadJob? = null): NetworkSourceGuard.Lease? {
         val result = networkSourceGuard.acquireResult(sources, deleting, destinations)
@@ -578,7 +531,7 @@ internal object UploadTransfers {
     }
     fun setConflictPolicy(job: UploadJob, policy: TransferConflictPolicy) {
         if (!job.state.value.settingsEditable) return
-        val state = job.state.updateAndGet { if (it.settingsEditable) it.copy(conflictPolicy = policy.allowed(Settings.enableFileDeletion.value)) else it }
+        val state = job.state.updateAndGet { if (it.settingsEditable) it.copy(conflictPolicy = policy.allowed(false)) else it }
         Settings.uploadConflictPolicy.value = state.conflictPolicy.ordinal
     }
     fun toggleConflictDialog(job: UploadJob) {
@@ -679,15 +632,6 @@ internal object UploadTransfers {
     }
     fun start(job: UploadJob) {
         if (job.deleting) {
-            if (job.removalAction != FileRemovalAction.Restore && !Settings.enableFileDeletion.value) return
-            val state = job.state.value
-            if (!state.editable || state.rows.isEmpty()) return
-            val lease = acquireSources(
-                state.rows.map { it.file.source },
-                deleting = true,
-                destinations = if (job.removalAction == FileRemovalAction.Restore) state.rows.mapNotNull { restoreLocation(it.file.source) } else emptyList(),
-            ) ?: return
-            startDelete(job, lease)
             return
         }
         val state = job.state.value
@@ -749,7 +693,7 @@ internal object UploadTransfers {
                                 if (file.directory) {
                                     val created = com.hippo.ehviewer.library.createTransferWithoutOverwrite(
                                         name = name,
-                                        skipExisting = state.conflictPolicy.allowed(Settings.enableFileDeletion.value) == TransferConflictPolicy.Skip,
+                                        skipExisting = state.conflictPolicy.allowed(false) == TransferConflictPolicy.Skip,
                                         checkpoint = job.control::checkpoint,
                                         exists = { false }, // mkdir merges existing directories, rejects files.
                                         create = { TransferFiles.mkdir(parent, it, connection) },
@@ -775,7 +719,7 @@ internal object UploadTransfers {
                                 val currentFile = prepared?.getOrThrow() ?: if (file.size >= 0 && file.mtime > 0) file else TransferFiles.stat(file)
                                 val result = com.hippo.ehviewer.library.createTransferFile(
                                     name = name,
-                                    policy = state.conflictPolicy.allowed(Settings.enableFileDeletion.value),
+                                    policy = state.conflictPolicy.allowed(false),
                                     checkpoint = job.control::checkpoint,
                                     exists = { candidate ->
                                         // SAF document ids are opaque; match display names.
@@ -796,7 +740,7 @@ internal object UploadTransfers {
                                     onConflict = { candidate ->
                                         conflicts.resolve(
                                             policy = job.state.value.conflictPolicy,
-                                            fileDeletionEnabled = { Settings.enableFileDeletion.value },
+                                            fileDeletionEnabled = { false },
                                             showDialog = state.conflictDialog,
                                         ) {
                                             val existing = try {

@@ -75,8 +75,6 @@ object HistoryThumbKey {
      */
     fun coerceVideoCoverKey(path: String): String {
         if (path.isBlank() || isLogicalKey(path)) return path
-        // Zip-as-dir members stay zip paths. Video members are not folder covers.
-        if (ZipPaths.memberLeafName(path) != null) return path
         val name = path.substringAfterLast('/').substringAfterLast('\\')
         return if (isVideoFileName(name) || isVideoFileName(path)) videoLocal(path) else path
     }
@@ -124,8 +122,7 @@ object HistoryThumbKey {
         key.startsWith(DAV_ZIP_PREFIX) ||
         key.startsWith(VID_LOCAL_PREFIX) ||
         key.startsWith(VID_SMB_PREFIX) ||
-        key.startsWith(VID_DAV_PREFIX) ||
-        ZipPaths.isZipPath(key)
+        key.startsWith(VID_DAV_PREFIX)
 
     /** True for [videoLocal] / [videoSmb] / [videoWebdav] folder or file thumb keys. */
     fun isVideoThumbKey(key: String): Boolean = key.startsWith(VID_LOCAL_PREFIX) ||
@@ -147,33 +144,8 @@ object HistoryThumbKey {
                 val (sourceId, remote) = parseSourceRemote(key, DAV_PREFIX) ?: return null
                 return WebDavCache.cachedThumbIfPresent(sourceId, remote)?.toString()
             }
-            key.startsWith(SMB_ARCH_PREFIX) || key.startsWith(DAV_ARCH_PREFIX) -> {
-                val cacheKey = archiveCacheKey(key) ?: return null
-                val dest = ArchiveCoverCache.resolveCoverDest(cacheKey)
-                return ArchiveCoverCache.cachedCoverIfPresent(dest)?.toString()
-            }
-            key.startsWith(SMB_ZIP_PREFIX) -> {
-                val parsed = parseZipMemberKey(key, SMB_ZIP_PREFIX) ?: return null
-                SmbCache.cachedThumbIfPresent(
-                    parsed.first,
-                    ZipMemberCover.thumbRemote(parsed.second, parsed.third),
-                )?.let { hit ->
-                    return hit.toString()
-                }
-                val dest = ZipMemberCover.destFile("smb:${parsed.first}:${parsed.second}", parsed.third)
-                return dest.takeIf { it.isFile && it.length() > 0L }?.absolutePath
-            }
-            key.startsWith(DAV_ZIP_PREFIX) -> {
-                val parsed = parseZipMemberKey(key, DAV_ZIP_PREFIX) ?: return null
-                WebDavCache.cachedThumbIfPresent(
-                    parsed.first,
-                    ZipMemberCover.thumbRemote(parsed.second, parsed.third),
-                )?.let { hit ->
-                    return hit.toString()
-                }
-                val dest = ZipMemberCover.destFile("webdav:${parsed.first}:${parsed.second}", parsed.third)
-                return dest.takeIf { it.isFile && it.length() > 0L }?.absolutePath
-            }
+            key.startsWith(SMB_ARCH_PREFIX) || key.startsWith(DAV_ARCH_PREFIX) ||
+                key.startsWith(SMB_ZIP_PREFIX) || key.startsWith(DAV_ZIP_PREFIX) -> return null
             key.startsWith(VID_LOCAL_PREFIX) -> {
                 val path = key.removePrefix(VID_LOCAL_PREFIX)
                 if (path.isEmpty()) return null
@@ -192,9 +164,7 @@ object HistoryThumbKey {
                 )?.absolutePath
             }
             else -> {
-                ZipPaths.parse(key)?.let { return key }
-                // Local path / content URI / archive_thumb absolute path.
-                return if (ArchiveCoverCache.isCoverPathReadable(key)) key else null
+                return if (key.startsWith("content://") || java.io.File(key).isFile) key else null
             }
         }
     }
@@ -211,24 +181,8 @@ object HistoryThumbKey {
                 val (sourceId, remote) = parseSourceRemote(key, DAV_PREFIX) ?: return null
                 return WebDavCache.thumbCachePath(sourceId, remote)
             }
-            key.startsWith(SMB_ARCH_PREFIX) || key.startsWith(DAV_ARCH_PREFIX) -> {
-                val cacheKey = archiveCacheKey(key) ?: return null
-                return ArchiveCoverCache.resolveCoverDest(cacheKey)
-            }
-            key.startsWith(SMB_ZIP_PREFIX) -> {
-                val parsed = parseZipMemberKey(key, SMB_ZIP_PREFIX) ?: return null
-                return SmbCache.thumbCachePath(
-                    parsed.first,
-                    ZipMemberCover.thumbRemote(parsed.second, parsed.third),
-                )
-            }
-            key.startsWith(DAV_ZIP_PREFIX) -> {
-                val parsed = parseZipMemberKey(key, DAV_ZIP_PREFIX) ?: return null
-                return WebDavCache.thumbCachePath(
-                    parsed.first,
-                    ZipMemberCover.thumbRemote(parsed.second, parsed.third),
-                )
-            }
+            key.startsWith(SMB_ARCH_PREFIX) || key.startsWith(DAV_ARCH_PREFIX) ||
+                key.startsWith(SMB_ZIP_PREFIX) || key.startsWith(DAV_ZIP_PREFIX) -> return null
             key.startsWith(VID_LOCAL_PREFIX) -> {
                 val path = key.removePrefix(VID_LOCAL_PREFIX)
                 if (path.isEmpty()) return null
@@ -246,9 +200,6 @@ object HistoryThumbKey {
                     ?.absolutePath?.toPath()
             }
             else -> {
-                ZipPaths.parse(key)?.let { (zip, member) ->
-                    return ZipMemberCover.destFile(zip, member).absolutePath.toPath()
-                }
                 return null
             }
         }

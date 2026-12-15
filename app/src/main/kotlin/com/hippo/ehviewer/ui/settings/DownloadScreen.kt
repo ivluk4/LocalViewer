@@ -90,8 +90,6 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
         ) {
             var downloadLocationState by ::downloadLocation.observed
             val cannotGetDownloadLocation = stringResource(id = R.string.settings_download_cant_get_download_location)
-            val conversionLocation = Settings.imageConversionLocation.asMutableState()
-            val askWhereToSave = Settings.browseAskWhereToSave.asMutableState()
             val askForSaveDestination = Settings.askWhereToSave.asMutableState()
             fun saveDirectory(selectedUri: Uri, previous: Uri?, save: (Path) -> Unit) {
                 launchIO {
@@ -119,13 +117,6 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     saveDirectory(selectedUri, downloadLocationState.treeUri()) { downloadLocationState = it }
                 }
             }
-            val selectConversionDirLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
-                treeUri?.let { selectedUri ->
-                    saveDirectory(selectedUri, conversionLocation.value?.let(Uri::parse)) {
-                        conversionLocation.value = selectedUri.toString()
-                    }
-                }
-            }
             Preference(
                 title = stringResource(id = R.string.settings_download_download_location),
                 summary = downloadLocationState.toUri().displayPath,
@@ -147,47 +138,6 @@ fun AnimatedVisibilityScope.DownloadScreen(navigator: DestinationsNavigator) = S
                     title = { Text(stringResource(R.string.ask_where_to_save)) },
                 )
             }
-            val conversionLocationSummary = conversionLocation.value?.let { saved ->
-                runCatching {
-                    val treeUri = Uri.parse(saved)
-                    DocumentsContract.buildDocumentUriUsingTree(
-                        treeUri,
-                        DocumentsContract.getTreeDocumentId(treeUri),
-                    ).toOkioPath().toUri().displayPath
-                }.getOrNull()
-            } ?: stringResource(R.string.image_conversion_default_location_not_set)
-            Preference(
-                title = stringResource(R.string.image_conversion_default_location),
-                summary = conversionLocationSummary,
-            ) {
-                try {
-                    selectConversionDirLauncher.launch(null)
-                } catch (_: ActivityNotFoundException) {
-                    launchSnackbar(cannotGetDownloadLocation)
-                }
-            }
-            DarkSwitchTheme {
-                me.zhanghai.compose.preference.SwitchPreference(
-                    value = askWhereToSave.value,
-                    onValueChange = { ask ->
-                        launchIO {
-                            with(contextOf<Context>()) { BrowseSaveAs.updateAskWhereToSave(ask) }
-                        }
-                    },
-                    title = { Text(stringResource(R.string.browse_ask_where_to_save)) },
-                )
-            }
-            val mediaScan = Settings.mediaScan.asMutableState()
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_download_media_scan),
-                summary = if (mediaScan.value) stringResource(id = R.string.settings_download_media_scan_summary_on) else stringResource(id = R.string.settings_download_media_scan_summary_off),
-                state = mediaScan,
-            )
-            ImageConversionPreferences()
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_download_save_as_cbz),
-                state = Settings.saveAsCbz.asMutableState(),
-            )
         }
     }
 }

@@ -17,76 +17,16 @@ import com.hippo.ehviewer.util.FileUtils
  * Native codecs link only arm64-v8a + x86_64 ([EHVIEWER_HDR_CODECS]).
  */
 val IMAGE_EXTENSIONS = setOf(
-    // JPEG (+ common aliases)
-    "jpg", "jpeg", "jpe", "jfif",
-    // Lossless / general raster
-    "png", "apng", "webp", "awebp", "gif", "bmp",
-    // Android / Coil platform ImageDecoder (minSdk 31 — HEIC works like Aves)
-    "heic", "heif", "heics", "heifs", "hif",
-    "avif", "avifs",
-    "ico", "wbmp",
-    // Coil [coil-svg]
-    "svg", "svgz",
-    // JPEG XR (Windows HDR screen capture) — converted to Ultra HDR before decode
-    "jxr", "wdp", "hdp",
-    // JPEG XL — converted to Ultra HDR before decode
-    "jxl", "ajxl",
-    // JPEG 2000 — OpenJPEG, then a Coil-ready JPEG
-    "jp2", "j2k", "j2c", "jpc", "jpx",
-    // Camera RAW — LibRaw. Not generic TIFF.
-    "dng", "cr2", "cr3", "nef", "nrw", "arw", "raf", "orf", "ori", "rw2", "pef", "srw", "raw",
+    "jpg", "jpeg", "png", "webp", "gif", "bmp", "heic",
 )
 
-val ARCHIVE_EXTENSIONS = setOf(
-    "zip",
-    "cbz",
-    "rar",
-    "cbr",
-    "7z",
-    "cbt",
-    "tar",
-    // Image-only document extract (see DocumentExtractCache / EpubEngine / PdfImageEngine).
-    "epub",
-    "pdf",
-)
+val ARCHIVE_EXTENSIONS: Set<String> = emptySet()
 
-/**
- * PDF / EPUB — comic-style image extract, not text reflow.
- * Listed like archives; reader uses [DocumentExtractCache], not libarchive solid/stream.
- */
-val DOCUMENT_EXTENSIONS = setOf("epub", "pdf")
+val DOCUMENT_EXTENSIONS: Set<String> = emptySet()
 
-/**
- * Folder-view Document filter: [DOCUMENT_EXTENSIONS] plus common office / text / ebook
- * types. Does not change reader extract (still PDF/EPUB only).
- */
-val BROWSE_DOCUMENT_EXTENSIONS = DOCUMENT_EXTENSIONS + setOf(
-    // Microsoft Office
-    "doc", "docx", "docm", "dot", "dotx", "dotm",
-    "xls", "xlsx", "xlsm", "xlsb", "xlt", "xltx",
-    "ppt", "pptx", "pptm", "pps", "ppsx", "potx",
-    // OpenDocument
-    "odt", "ods", "odp", "odg", "odf", "ott", "ots", "otp",
-    // Text / interchange
-    "rtf", "txt", "text", "csv", "tsv", "md", "markdown",
-    // HTML
-    "html", "htm", "xhtml",
-    // Ebooks (non-PDF/EPUB)
-    "mobi", "azw", "azw3", "fb2", "djvu", "djv",
-    // Apple iWork / XPS / WPS
-    "pages", "numbers", "key",
-    "xps", "oxps",
-    "wps", "et", "dps",
-    // TeX
-    "tex", "latex",
-)
+val BROWSE_DOCUMENT_EXTENSIONS: Set<String> = emptySet()
 
-/**
- * Solid / poor-seek archives: no ZIP-style range stream.
- * Network open uses fake-stream sequential extract ([useSolidExtractPageLoader]);
- * browse lazy thumbs use sequential first-page extract ([ArchiveCoverCache.ensureSolidStreamCover]).
- */
-val SOLID_ARCHIVE_EXTENSIONS = setOf("7z", "rar", "cbr")
+val SOLID_ARCHIVE_EXTENSIONS: Set<String> = emptySet()
 
 /** Warn before downloading a remote archive larger than this (128 MiB). */
 const val ARCHIVE_DOWNLOAD_WARN_BYTES = 128L * 1024L * 1024L
@@ -196,11 +136,10 @@ fun isEbookFileName(name: String): Boolean {
  * Comic archives stay. Every ebook stays too, whether the listing stored it
  * as an archive gallery (pdf, epub, mobi, azw, azw3, fb2) or a regular file.
  */
-fun isSiblingHopArchive(fileName: String, displayName: String = fileName): Boolean = isStreamableArchiveFileName(fileName) ||
-    isSolidArchiveFileName(fileName) ||
-    isDocumentFileName(fileName) ||
-    isEbookFileName(fileName) ||
-    isEbookFileName(displayName)
+fun isSiblingHopArchive(
+    @Suppress("UNUSED_PARAMETER") fileName: String,
+    @Suppress("UNUSED_PARAMETER") displayName: String = fileName,
+): Boolean = false
 
 /**
  * Packaged ebooks that belong in the Photo filter as galleries, same as PDF and EPUB.
@@ -280,8 +219,7 @@ fun isArchiveFileName(name: String): Boolean {
  * Tap → in-app Media3 player; long-press → external app via StreamDocumentProvider.
  */
 val VIDEO_EXTENSIONS = setOf(
-    "mp4", "m4v", "mkv", "webm", "avi", "mov", "wmv", "asf", "flv",
-    "ts", "m2ts", "mts", "3gp", "mpg", "mpeg", "vob", "ogv",
+    "mp4", "mkv", "webm", "avi", "mov", "flv", "ts",
 )
 
 /**
@@ -424,23 +362,7 @@ fun mimeTypeForFileName(name: String): String {
 }
 
 /** Explicit reader option only. Keep normal file and playlist routing unchanged. */
-internal fun canOpenAsText(name: String): Boolean {
-    val leaf = name.substringAfterLast('/').substringAfterLast('\\').lowercase()
-    return when (leaf.substringAfterLast('.')) {
-        "cue", "m3u", "m3u8", "pls", "xspf", "wpl", "asx", "strm", "lrc",
-        "srt", "ttml", "smi", "sami", "sbv", "scc",
-        "json", "jsonl", "json5", "xml", "fb2", "svg", "rss", "atom", "opml", "rtf",
-        "tsv", "toml", "properties", "env", "config", "desktop", "url",
-        "ics", "vcf", "sfv", "md5", "sha1", "sha256", "sha512", "asc", "pem",
-        "rst", "tex", "org", "adoc", "readme", "license", "changelog", "authors",
-        "makefile", "dockerfile", "gitignore", "gitattributes", "editorconfig",
-        "sh", "bash", "zsh", "fish", "bat", "cmd", "ps1", "py", "rb", "php", "pl", "lua",
-        "c", "h", "cpp", "hpp", "cc", "cs", "java", "kt", "kts", "gradle", "go", "rs",
-        "swift", "dart", "jsx", "tsx", "cjs", "vue", "scss", "less", "sql", "diff", "patch",
-        -> true
-        else -> mimeTypeForFileName(leaf).startsWith("text/")
-    }
-}
+internal fun canOpenAsText(@Suppress("UNUSED_PARAMETER") name: String): Boolean = false
 
 /** Non-image / non-video / non-archive types opened as browse regular files. */
 private fun extraMimeForExtension(ext: String): String? = when (ext) {

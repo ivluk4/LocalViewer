@@ -22,8 +22,6 @@ import com.hippo.ehviewer.image.hdr.isRawStillExtension
 import com.hippo.ehviewer.image.hdr.needsGeneratedPageThumb
 import com.hippo.ehviewer.library.LandscapeCoverMarks
 import com.hippo.ehviewer.library.ReaderPageThumb
-import com.hippo.ehviewer.library.ZipMemberCover
-import com.hippo.ehviewer.library.ZipPaths
 import com.hippo.ehviewer.library.isImageFileName
 import com.hippo.ehviewer.util.FileUtils
 import java.io.File
@@ -84,13 +82,6 @@ class CoverPathFetcher(
     }
 
     private fun resolveFile(): Path {
-        ZipPaths.parse(data.path)?.let { (zip, member) ->
-            if (!isImageFileName(member)) {
-                throw FileNotFoundException("ZIP member is not a cover: ${data.path}")
-            }
-            return ZipMemberCover.ensureLocal(zip, member, notifyTooLarge = false)
-                ?: throw FileNotFoundException("ZIP cover missing: ${data.path}")
-        }
         val path = data.path.toPath()
         // Absolute FS covers (archive_thumb, origin files): fail before openAFD if gone
         // (cache trim / clear data) so we don't spam ParcelFileDescriptor ENOENT.
@@ -146,4 +137,4 @@ object CoverPathKeyer : Keyer<CoverPath> {
  * Convert classify uses the zip member leaf (`a.jxl`), not the hashed extract name.
  * ImageDecoder cannot open those codecs — same rule as folder covers / [DisplaySource].
  */
-internal fun coverConvertHint(coverPath: String, resolvedFileName: String): String = ZipPaths.memberLeafName(coverPath) ?: resolvedFileName
+internal fun coverConvertHint(@Suppress("UNUSED_PARAMETER") coverPath: String, resolvedFileName: String): String = resolvedFileName

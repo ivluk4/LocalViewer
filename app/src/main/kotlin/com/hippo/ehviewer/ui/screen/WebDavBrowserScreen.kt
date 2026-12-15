@@ -136,13 +136,10 @@ import com.hippo.ehviewer.ui.DrawerHandle
 import com.hippo.ehviewer.ui.ExplorerGestureEnabled
 import com.hippo.ehviewer.ui.LocalShowNavShortcutFab
 import com.hippo.ehviewer.ui.OpenFileExternally
-import com.hippo.ehviewer.ui.OpenPdfBySettings
 import com.hippo.ehviewer.ui.OpenPdfExternally
 import com.hippo.ehviewer.ui.PdfReaderMode
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.destinations.BrowseScreenDestination
-import com.hippo.ehviewer.ui.destinations.HistoryScreenDestination
-import com.hippo.ehviewer.ui.destinations.LibraryScreenDestination
 import com.hippo.ehviewer.ui.destinations.ReaderScreenDestination
 import com.hippo.ehviewer.ui.main.BrowseArchiveGalleryRow
 import com.hippo.ehviewer.ui.main.BrowseArchiveGridItem
@@ -186,11 +183,6 @@ import com.hippo.ehviewer.ui.main.rememberPhotoGridProgressIndex
 import com.hippo.ehviewer.ui.main.rememberRecentStripExpanded
 import com.hippo.ehviewer.ui.main.selectable
 import com.hippo.ehviewer.ui.main.toPick
-import com.hippo.ehviewer.ui.music.BindMusicScroll
-import com.hippo.ehviewer.ui.music.MusicAlbum
-import com.hippo.ehviewer.ui.music.MusicAlbumList
-import com.hippo.ehviewer.ui.music.MusicCell
-import com.hippo.ehviewer.ui.music.rememberMusicFolder
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.navToWebDavFolderReader
 import com.hippo.ehviewer.ui.reader.ReaderScreenArgs
@@ -337,7 +329,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
     val showScrollFab by remember {
         derivedStateOf { scrollBehavior.state.collapsedFraction < 0.5f }
     }
-    BindMusicScroll(showScrollFab)
 
     val relativeDir = relativeDirForMode
     val folderSelect = remember { FolderSelectState() }
@@ -508,7 +499,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
         )
     }
     val filteredEntries = filteredResult.entries
-    var musicAlbum by remember(folderId, virtual, contentMode) { mutableStateOf<MusicAlbum?>(null) }
     val effectiveContentMode = filteredResult.effectiveMode
     val listMode = rememberEffectiveBrowseLayout(folder = folderId.takeUnless { virtual.isVirtual })
     val useGrid = browseUseGrid(listMode, effectiveContentMode, virtual, squareGridLockedOff)
@@ -1003,23 +993,8 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
 
     /** Same jump as the Back-to Browse/History/Library FAB. */
     fun jumpBackToOrigin() {
-        folderExitHistory.record()
-        when {
-            fromHistory -> {
-                if (!navigator.popBackStack(HistoryScreenDestination, inclusive = false)) {
-                    navigator.navigate(HistoryScreenDestination) { launchSingleTop = true }
-                }
-            }
-            fromLibrary || fromSidePanel -> {
-                if (!navigator.popBackStack(LibraryScreenDestination, inclusive = false)) {
-                    navigator.navigate(LibraryScreenDestination) { launchSingleTop = true }
-                }
-            }
-            else -> {
-                if (!navigator.popBackStack(BrowseScreenDestination, inclusive = false)) {
-                    navigator.navigate(BrowseScreenDestination) { launchSingleTop = true }
-                }
-            }
+        if (!navigator.popBackStack(BrowseScreenDestination, inclusive = false)) {
+            navigator.navigate(BrowseScreenDestination) { launchSingleTop = true }
         }
     }
 
@@ -1141,10 +1116,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
 
     val hideBackToFab by Settings.hideBackToFab.collectAsState()
     fun onTopBarBack() {
-        if (musicAlbum != null) {
-            musicAlbum = null
-            return
-        }
         if (folderSelect.selecting) {
             folderSelect.exitSelectMode()
             return
@@ -1785,20 +1756,7 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
         }
     }
 
-    fun openPdfSecondary(entry: BrowseEntryRemote.ArchiveGallery) {
-        when (Settings.pdfReaderMode.value) {
-            PdfReaderMode.AUTO -> {
-                val src = source ?: return
-                val remote = joinRemoteArchivePath(relativeDir, entry.parentRelativeName, entry.fileName)
-                OpenPdfBySettings.launchOtherBuiltin(
-                    context,
-                    ReaderScreenArgs.WebDavStreamArchive(sourceId = src.id, remotePath = remote.trim('/')),
-                )
-            }
-            PdfReaderMode.PDF, PdfReaderMode.EXTERNAL -> openArchive(entry, skipPdfPrimary = true)
-            else -> openPdfReader(entry)
-        }
-    }
+    fun openPdfSecondary(@Suppress("UNUSED_PARAMETER") entry: BrowseEntryRemote.ArchiveGallery) = Unit
 
     fun openArchiveSecondary(entry: BrowseEntryRemote.ArchiveGallery) {
         search.recordOpenedResult()
@@ -2205,7 +2163,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
             openBrowseFolder(FolderSearch.openFolderTarget(name, isDirectory = true, virtual = virtual))
         },
         onOpenInNewTab = { openRemoteFolderInNewTab(name) },
-        onSaveMusicFolder = if (virtual || com.hippo.ehviewer.library.ZipAsDirListing.splitZipBrowsePath(relativeDirForMode) != null) null else { artist -> com.hippo.ehviewer.ui.music.saveMusicFolder(context, folderId, name, null, artist) },
         onSaveToPaths = { saveRemoteFolderToPaths(name) },
         shortcut = webDavShortcut(name, true, name),
         onUnsupported = { notSupportedAction() },
@@ -2559,7 +2516,7 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                         if (search.active) {
                             BrowseTopBarSearchField(state = search, hint = searchHint)
                         } else {
-                            BrowseTopBarFolderTitle(musicAlbum?.title ?: title, onClick = scrollToTop::scroll)
+                            BrowseTopBarFolderTitle(title, onClick = scrollToTop::scroll)
                         }
                     },
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
@@ -2792,31 +2749,11 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                                 ).toPick()
                             }
                         }
-                        val music = rememberMusicFolder(
-                            onScanning = { scanningMusic = it },
-                            folderKey = com.hippo.ehviewer.library.NetworkFolderIndexCache.MusicFolderKey("webdav", sourceId, relativeDir),
-                            files = files,
-                            fileListing = effectiveContentMode == BrowseContentMode.Folder,
-                            musicMode = effectiveContentMode == BrowseContentMode.Music,
-                            group = (autoMode || effectiveContentMode == BrowseContentMode.Music) && !folderSelect.selecting,
-                            promotion = { it.promotedMusic },
-                            covers = (if (autoMode || effectiveContentMode == BrowseContentMode.Music) displayEntries.withManualHidden(folderId, manualHiddenKeys).filter { !it.isHidden } else filteredEntries).filterIsInstance<BrowseEntryRemote.RegularFile>(),
-                            enabled = allowRemoteThumbs,
-                            name = { it.name },
-                            source = { imageCoverFor(it) },
-                            size = { it.size },
-                            modified = { it.lastModifiedMs },
-                        )
-                        val album = musicAlbum
-                        BackHandler(enabled = album != null) { musicAlbum = null }
-                        val visibleFiles = files.filterNot { it in music.tracks }
-                        val musicFiles = music.musicFiles
+                        val visibleFiles = files
                         SideEffect {
                             folderSelect.sectionKeys = mapOf(
                                 BrowseFolderSection.Directories to dirs.map { webDavKey("d:${it.relativeName}") },
                                 BrowseFolderSection.Galleries to galleries.map { remoteSelectId(it) },
-                                BrowseFolderSection.Music to musicFiles.map { webDavKey("f:${it.fileName}") },
-                                BrowseFolderSection.Playlists to music.playlists.map { webDavKey("f:${it.fileName}") },
                                 BrowseFolderSection.Videos to videos.map { webDavKey("v:${it.fileName}") },
                                 BrowseFolderSection.Documents to documents.map { remoteSelectId(it) },
                                 BrowseFolderSection.Files to visibleFiles.map { webDavKey("f:${it.fileName}") },
@@ -2826,8 +2763,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                             folderSelect.sectionSelect = mapOf(
                                 BrowseFolderSection.Directories to { picksFor(dirs) },
                                 BrowseFolderSection.Galleries to { picksFor(galleries) },
-                                BrowseFolderSection.Music to { picksFor(musicFiles) },
-                                BrowseFolderSection.Playlists to { picksFor(music.playlists) },
                                 BrowseFolderSection.Videos to { picksFor(videos) },
                                 BrowseFolderSection.Documents to { picksFor(documents) },
                                 BrowseFolderSection.Files to { picksFor(visibleFiles) },
@@ -3079,24 +3014,7 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                                     val isImage = isImageFileName(
                                         entry.fileName.substringAfterLast('/'),
                                     )
-                                    val song = music.tracks[entry]
-                                    if (song != null) {
-                                        MusicCell(
-                                            song,
-                                            music.queueFor(song),
-                                            grid,
-                                            itemMod,
-                                            browser = music,
-                                            enabled = music.enabled,
-                                            scanOnPlay = music.scanOnPlay,
-                                            folderTracks = music.siblings(song),
-                                            cue = music.cueAlbums[entry],
-                                            useFileName = music.fileListing,
-                                            playlistTitle = music.playlistTitle(entry),
-                                            openPlaylist = { musicAlbum = it },
-                                            overflow = fileOverflow(entry.fileName, entry.size, entry.lastModifiedMs),
-                                        )
-                                    } else if (grid) {
+                                    if (grid) {
                                         if (isImage) {
                                             BrowsePhotoGridImageItem(
                                                 modifier = itemMod,
@@ -3217,9 +3135,7 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
 
                         fun LazyGridScope.contentSections(grid: Boolean): Boolean = browseFolderSections(
                             grid = grid,
-                            music = music,
                             mode = effectiveContentMode,
-                            openAlbum = { musicAlbum = it },
                             directories = dirs,
                             galleries = galleries,
                             videos = videos,
@@ -3317,17 +3233,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                                     )
                                 }
                             }
-                        } else if (album != null) {
-                            val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                            scrollToTop.Attach(gridState)
-                            MusicAlbumList(
-                                album,
-                                gridState,
-                                Modifier.nestedScroll(scrollBehavior.nestedScrollConnection).fillMaxSize(),
-                                browser = music,
-                                hidden = { song -> music.fileFor(song)?.isHidden == true },
-                                fileOverflow = { song -> music.fileFor(song)?.let { fileOverflow(it.fileName, it.size, it.lastModifiedMs) } },
-                            )
                         } else if (useGrid) {
                             val gridState = rememberSmbBrowseGridState(sourceId, "dav|$dirKey", scrollLayoutKey)
                             scrollToTop.Attach(gridState)

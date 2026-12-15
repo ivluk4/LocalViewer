@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import com.ehviewer.core.database.model.LIBRARY_ROOT_ROLE_LIBRARY
 import com.ehviewer.core.i18n.R
 import com.hippo.ehviewer.library.MediaPermissions
-import com.hippo.ehviewer.library.MediaStoreWatch
 
 /**
  * Access method when adding a library / folder source:
@@ -61,7 +60,6 @@ fun LocalSourceAccessDialog(
     onChooseFolderMedia: (role: Int) -> Unit,
     onChooseFolderFiles: (role: Int) -> Unit,
     onChooseDeviceMedia: (role: Int) -> Unit,
-    onChooseDeviceMusic: (role: Int) -> Unit,
 ) {
     val isLibrary = role == LIBRARY_ROOT_ROLE_LIBRARY
     // Custom layout: one padding column so title aligns with option cards (default
@@ -123,15 +121,6 @@ fun LocalSourceAccessDialog(
                         onClick = {
                             onDismiss()
                             onChooseDeviceMedia(role)
-                        },
-                    )
-                    SourceAccessOption(
-                        icon = Icons.Default.MusicNote,
-                        title = stringResource(R.string.source_device_music_name),
-                        summary = stringResource(R.string.source_access_device_music_summary),
-                        onClick = {
-                            onDismiss()
-                            onChooseDeviceMusic(role)
                         },
                     )
                 }
@@ -332,7 +321,6 @@ fun rememberMediaPermissionLauncher(
     ) { result ->
         val granted = result.values.any { it } || MediaPermissions.hasMediaAccess(context)
         if (granted) {
-            MediaStoreWatch.start(context)
             onGranted(pendingRole)
         } else {
             onDenied()

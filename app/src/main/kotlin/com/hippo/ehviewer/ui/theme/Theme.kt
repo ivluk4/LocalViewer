@@ -11,6 +11,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -21,8 +22,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.view.WindowCompat
 import com.ehviewer.core.ui.component.scrollbarStyle
+import com.hippo.ehviewer.R
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.collectAsState
 
@@ -207,7 +213,11 @@ fun EhTheme(
         }
     }
 
-    MaterialTheme(colorScheme = colors, motionScheme = CustomMotionScheme) {
+    MaterialTheme(
+        colorScheme = colors,
+        typography = SnProTypography,
+        motionScheme = CustomMotionScheme,
+    ) {
         val scrollbarStyle = scrollbarStyle(color = MaterialTheme.colorScheme.primary)
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onBackground,
@@ -241,3 +251,31 @@ fun extractWallPaperPalette(): WallPaperPalette? {
 object CustomMotionScheme : MotionScheme by MotionScheme.expressive() {
     override fun <T> defaultSpatialSpec() = defaultEffectsSpec<T>()
 }
+
+private val SnProFontFamily = FontFamily(
+    Font(R.font.sn_pro_light, FontWeight.Light),
+    Font(R.font.sn_pro_regular, FontWeight.Normal),
+    Font(R.font.sn_pro_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.sn_pro_medium, FontWeight.Medium),
+    Font(R.font.sn_pro_semibold, FontWeight.SemiBold),
+    Font(R.font.sn_pro_bold, FontWeight.Bold),
+)
+
+private val DefaultTypography = Typography()
+private val SnProTypography = Typography(
+    displayLarge = DefaultTypography.displayLarge.copy(fontFamily = SnProFontFamily),
+    displayMedium = DefaultTypography.displayMedium.copy(fontFamily = SnProFontFamily),
+    displaySmall = DefaultTypography.displaySmall.copy(fontFamily = SnProFontFamily),
+    headlineLarge = DefaultTypography.headlineLarge.copy(fontFamily = SnProFontFamily),
+    headlineMedium = DefaultTypography.headlineMedium.copy(fontFamily = SnProFontFamily),
+    headlineSmall = DefaultTypography.headlineSmall.copy(fontFamily = SnProFontFamily),
+    titleLarge = DefaultTypography.titleLarge.copy(fontFamily = SnProFontFamily),
+    titleMedium = DefaultTypography.titleMedium.copy(fontFamily = SnProFontFamily),
+    titleSmall = DefaultTypography.titleSmall.copy(fontFamily = SnProFontFamily),
+    bodyLarge = DefaultTypography.bodyLarge.copy(fontFamily = SnProFontFamily),
+    bodyMedium = DefaultTypography.bodyMedium.copy(fontFamily = SnProFontFamily),
+    bodySmall = DefaultTypography.bodySmall.copy(fontFamily = SnProFontFamily),
+    labelLarge = DefaultTypography.labelLarge.copy(fontFamily = SnProFontFamily),
+    labelMedium = DefaultTypography.labelMedium.copy(fontFamily = SnProFontFamily),
+    labelSmall = DefaultTypography.labelSmall.copy(fontFamily = SnProFontFamily),
+)

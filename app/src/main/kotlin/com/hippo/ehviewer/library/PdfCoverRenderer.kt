@@ -15,7 +15,6 @@ import android.system.OsConstants
 import com.ehviewer.core.files.openFileDescriptor
 import com.ehviewer.core.util.logcat
 import com.hippo.ehviewer.image.hdr.HdrConvertCache
-import com.hippo.ehviewer.library.document.pdfXrefLoadable
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
@@ -90,10 +89,6 @@ internal object PdfCoverRenderer {
         }
         var pfdHandedOff = false
         return try {
-            if (!pdfXrefLoadable(pfd.statSize) { off, len -> preadPdf(pfd, off, len) }) {
-                logcat(TAG) { "skip PdfRenderer cover; startxref is not an xref key=$cacheKey" }
-                return CoverEnsureResult.Skip
-            }
             HdrConvertCache.withThumbConvertSlot {
                 withContext(HdrConvertCache.thumbDispatcher) {
                     val outcome = pdfThumbMutex.withLock {
@@ -171,10 +166,6 @@ internal object PdfCoverRenderer {
             currentCoroutineContext().ensureActive()
             val size = cachedSource.size
             if (size <= 0L) return CoverEnsureResult.Skip
-            if (!pdfXrefLoadable(size) { off, len -> readExact(cachedSource, off, len) }) {
-                logcat(TAG) { "skip PdfRenderer cover; startxref is not an xref key=$cacheKey" }
-                return CoverEnsureResult.Skip
-            }
             currentCoroutineContext().ensureActive()
             if (aborted.get()) throw CancellationException("pdf cover aborted")
 

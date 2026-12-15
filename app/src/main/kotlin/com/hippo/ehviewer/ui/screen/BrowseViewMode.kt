@@ -45,10 +45,7 @@ import com.hippo.ehviewer.library.BrowseModeMatch
 import com.hippo.ehviewer.library.BrowseModePersist
 import com.hippo.ehviewer.library.BrowseSquareGridPersist
 import com.hippo.ehviewer.library.BrowseTogglePersist
-import com.hippo.ehviewer.library.BrowseVirtualGalleryPersist
 import com.hippo.ehviewer.library.BrowseVirtualKind
-import com.hippo.ehviewer.library.HistoryHideMode
-import com.hippo.ehviewer.library.HistoryHidePersist
 import com.hippo.ehviewer.library.browseUseGrid
 import com.hippo.ehviewer.library.naturalCompare
 import com.hippo.ehviewer.ui.main.SquareGridMode
@@ -336,25 +333,12 @@ internal fun BrowseViewModeMenu(
     var browseSortModePref by Settings.browseSortMode.asMutableState()
     var browseSortAscending by Settings.browseSortAscending.asMutableState()
     val browseSortMode = BrowseSortMode.fromPref(browseSortModePref)
-    var browseZipAsDir by Settings.browseZipAsDir.asMutableState()
-    var showSmallGalleries by Settings.browseShowSmallGalleries.asMutableState()
     val showHiddenFiles = filterPreview.hiddenFiles ?: BrowseHiddenFilesPersist.rememberEffective(virtualGalleriesFolder, skipAncestorKeys)
-    val savedVirtualGalleries = BrowseVirtualGalleryPersist.rememberEffective(virtualGalleriesFolder, skipAncestorKeys)
-    val showVirtualGalleries = filterPreview.virtualGalleries ?: savedVirtualGalleries
-    var scrollingNames by Settings.browseScrollingNames.asMutableState()
     var favoritesOnTop by Settings.browseFavoritesOnTop.asMutableState()
     var photoGridMode by Settings.photoGridMode.asMutableState()
-    var browseRecentOpen by Settings.browseRecentOpen.asMutableState()
-    var browseRecentExpanded by Settings.browseRecentExpanded.asMutableState()
-    val historyHideFolders by Settings.historyHideFolders.collectAsState()
-    val historyHideMode = remember(historyFolder, historyHideFolders) {
-        historyFolder?.let { HistoryHidePersist.effective(it) } ?: HistoryHideMode.Off
-    }
     val haptic = LocalHapticFeedback.current
 
-    var tagSort by Settings.musicTagSort.asMutableState()
-    val musicSort = contentMode == BrowseContentMode.Music && !hideContentModes && onEphemeralSort == null
-    val sortMode = if (musicSort && tagSort != 0) null else ephemeralSort ?: browseSortMode
+    val sortMode = ephemeralSort ?: browseSortMode
     val sortAscending = if (onEphemeralSort != null) ephemeralAscending else browseSortAscending
 
     fun selectBrowseSort(mode: BrowseSortMode) {
@@ -362,7 +346,6 @@ internal fun BrowseViewModeMenu(
             onEphemeralSort(mode)
             return
         }
-        if (musicSort) tagSort = 0
         if (sortMode == mode) {
             browseSortAscending = !browseSortAscending
         } else {
@@ -424,11 +407,7 @@ internal fun BrowseViewModeMenu(
                             {
                                 tappedMode = mode
                                 filterPreview.mode = null
-                                val locked = BrowseModePersist.longPress(id, mode, skipAncestorKeys)
-                                if (locked && mode == BrowseContentMode.Music) {
-                                    BrowseVirtualGalleryPersist.setLock(id, showVirtualGalleries)
-                                    filterPreview.virtualGalleries = null
-                                }
+                                BrowseModePersist.longPress(id, mode, skipAncestorKeys)
                             }
                         },
                     )
@@ -436,9 +415,7 @@ internal fun BrowseViewModeMenu(
                 ModeItem(BrowseContentMode.Auto, R.string.browse_mode_auto)
                 ModeItem(BrowseContentMode.Media, R.string.browse_mode_media)
                 ModeItem(BrowseContentMode.Galleries, R.string.browse_mode_galleries)
-                ModeItem(BrowseContentMode.Music, com.hippo.ehviewer.R.string.music_title)
                 ModeItem(BrowseContentMode.Video, R.string.browse_mode_video)
-                ModeItem(BrowseContentMode.Document, R.string.browse_mode_document)
                 ModeItem(BrowseContentMode.Folder, R.string.browse_mode_folder)
                 HorizontalDivider()
             }
@@ -467,39 +444,12 @@ internal fun BrowseViewModeMenu(
             }
             LayoutItem(0, R.string.browse_layout_list)
             LayoutItem(1, R.string.browse_layout_grid)
-            if (virtualGalleriesFolder != null) {
-                ContentModeItem(
-                    label = stringResource(R.string.browse_book_cover),
-                    mark = when {
-                        squareGridMatch?.showLock == true -> ModeMark.Lock
-                        squareGridMode != SquareGridMode.All -> ModeMark.Tick
-                        else -> ModeMark.None
-                    },
-                    onClick = { BrowseSquareGridPersist.toggleLock(virtualGalleriesFolder, skipAncestorKeys) },
-                    onToggleLock = { BrowseSquareGridPersist.toggleLock(virtualGalleriesFolder, skipAncestorKeys) },
-                    onLongClick = { BrowseSquareGridPersist.toggleGlobal() },
-                )
-            }
-            // Under List/Grid: folder sort with ↑↓ (separate from Library sort).
             SortMenuItem(
                 label = stringResource(R.string.library_sort_name),
                 selected = sortMode == BrowseSortMode.Name,
                 ascending = sortAscending,
                 onClick = { selectBrowseSort(BrowseSortMode.Name) },
             )
-            if (musicSort) {
-                @Composable
-                fun TagSortItem(label: Int, field: Int) {
-                    SortMenuItem(
-                        label = stringResource(label),
-                        selected = kotlin.math.abs(tagSort) == field,
-                        ascending = tagSort > 0,
-                        onClick = { tagSort = if (tagSort == field) -field else field },
-                    )
-                }
-                TagSortItem(com.hippo.ehviewer.R.string.music_sort_artist, 1)
-                TagSortItem(com.hippo.ehviewer.R.string.music_sort_year, 2)
-            }
             SortMenuItem(
                 label = stringResource(R.string.library_sort_date),
                 selected = sortMode == BrowseSortMode.Date,
@@ -512,39 +462,6 @@ internal fun BrowseViewModeMenu(
                 ascending = sortAscending,
                 onClick = { selectBrowseSort(BrowseSortMode.Size) },
             )
-            // Tap shows or hides Recent and does not change the lock.
-            // Long-press sets the default for a newly opened folder: lock = full list, tick = preview rows.
-            ContentModeItem(
-                label = stringResource(R.string.library_sort_last_open),
-                mark = when {
-                    !browseRecentOpen -> ModeMark.None
-                    browseRecentExpanded -> ModeMark.Lock
-                    else -> ModeMark.Tick
-                },
-                onClick = { browseRecentOpen = !browseRecentOpen },
-                onToggleLock = {
-                    if (!browseRecentOpen || !browseRecentExpanded) {
-                        browseRecentOpen = true
-                        browseRecentExpanded = true
-                    } else {
-                        browseRecentExpanded = false
-                    }
-                },
-            )
-            // Tap: hide this folder's tree from the History screen, still record it.
-            // Long-press: lock, do not record. Long-press again returns to hide-but-record.
-            if (historyFolder != null) {
-                ContentModeItem(
-                    label = stringResource(R.string.browse_menu_hide_from_history),
-                    mark = when (historyHideMode) {
-                        HistoryHideMode.Off -> ModeMark.None
-                        HistoryHideMode.Hide -> ModeMark.Tick
-                        HistoryHideMode.NoRecord -> ModeMark.Lock
-                    },
-                    onClick = { HistoryHidePersist.tap(historyFolder) },
-                    onToggleLock = { HistoryHidePersist.longPress(historyFolder) },
-                )
-            }
             HorizontalDivider()
             ToggleMenuItem(
                 label = stringResource(R.string.browse_menu_photo_grid),
@@ -552,24 +469,9 @@ internal fun BrowseViewModeMenu(
                 onClick = { photoGridMode = !photoGridMode },
             )
             ToggleMenuItem(
-                label = stringResource(R.string.browse_menu_zip_as_dir),
-                checked = browseZipAsDir,
-                onClick = { browseZipAsDir = !browseZipAsDir },
-            )
-            ToggleMenuItem(
-                label = stringResource(R.string.browse_menu_scrolling_names),
-                checked = scrollingNames,
-                onClick = { scrollingNames = !scrollingNames },
-            )
-            ToggleMenuItem(
                 label = stringResource(R.string.browse_menu_favorites_on_top),
                 checked = favoritesOnTop,
                 onClick = { favoritesOnTop = !favoritesOnTop },
-            )
-            ToggleMenuItem(
-                label = stringResource(R.string.browse_menu_small_galleries),
-                checked = showSmallGalleries,
-                onClick = { showSmallGalleries = !showSmallGalleries },
             )
             @Composable
             fun FolderToggle(label: Int, persist: BrowseTogglePersist, enabled: Boolean, preview: (Boolean?) -> Unit) {
@@ -605,7 +507,6 @@ internal fun BrowseViewModeMenu(
                     },
                 )
             }
-            FolderToggle(R.string.browse_menu_virtual_galleries, BrowseVirtualGalleryPersist, showVirtualGalleries) { filterPreview.virtualGalleries = it }
             FolderToggle(R.string.browse_menu_hidden_files, BrowseHiddenFilesPersist, showHiddenFiles) { filterPreview.hiddenFiles = it }
         }
     }

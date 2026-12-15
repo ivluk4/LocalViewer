@@ -90,18 +90,6 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState()),
         ) {
-            Preference(
-                title = stringResource(id = R.string.settings_about_declaration),
-                summary = stringResource(id = R.string.settings_about_declaration_summary),
-            )
-            HtmlPreference(
-                title = stringResource(id = R.string.settings_about_author),
-                summary = author(),
-            )
-            UrlPreference(
-                title = stringResource(id = R.string.settings_about_latest_release),
-                url = RELEASE_URL,
-            )
             UrlPreference(
                 title = stringResource(id = R.string.settings_about_source),
                 url = REPO_URL,
@@ -117,27 +105,6 @@ fun AnimatedVisibilityScope.AboutScreen(navigator: DestinationsNavigator) = Scre
                 title = stringResource(id = R.string.settings_about_version),
                 summary = versionCode(),
             )
-            SwitchPreference(
-                title = stringResource(id = R.string.backup_before_update),
-                state = Settings.backupBeforeUpdate.asMutableState(),
-            )
-            SwitchPreference(
-                title = stringResource(id = R.string.use_ci_update_channel),
-                state = Settings.useCIUpdateChannel.asMutableState(),
-            )
-            SimpleMenuPreferenceInt(
-                title = stringResource(id = R.string.auto_updates),
-                entry = com.hippo.ehviewer.R.array.update_frequency,
-                entryValueRes = com.hippo.ehviewer.R.array.update_frequency_values,
-                state = Settings.updateIntervalDays.asMutableState(),
-            )
-            WorkPreference(title = stringResource(id = R.string.settings_about_check_for_updates)) {
-                runSuspendCatching {
-                    AppUpdater.checkForUpdate(true)?.let { showNewVersion(it) } ?: launchSnackbar(string(R.string.already_latest_version))
-                }.onFailure {
-                    launchSnackbar(string(R.string.update_failed, it.displayString()))
-                }
-            }
         }
     }
 }

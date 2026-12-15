@@ -26,7 +26,6 @@ import com.hippo.ehviewer.asMutableState
 import com.hippo.ehviewer.library.AddRootResult
 import com.hippo.ehviewer.library.ExternalStorageKind
 import com.hippo.ehviewer.library.LocalLibrary
-import com.hippo.ehviewer.library.MediaStoreWatch
 import com.hippo.ehviewer.library.UsbVolume
 import com.hippo.ehviewer.library.UsbVolumes
 import com.hippo.ehviewer.library.matchUsbRoot
@@ -112,15 +111,6 @@ fun UsbDriveHost(navigator: DestinationsNavigator) {
             )
         }
         picker.launch(intent)
-    }
-
-    val noticeVolumes by MediaStoreWatch.pauseNoticeVolumes.collectAsState()
-    val liveUpdateEnabled by Settings.libraryLiveUpdate.asMutableState()
-    LaunchedEffect(noticeVolumes, liveUpdateEnabled) {
-        if (noticeVolumes.isNotEmpty() && liveUpdateEnabled) {
-            Toast.makeText(context, R.string.library_live_update_stopped, Toast.LENGTH_LONG).show()
-            MediaStoreWatch.dismissVolumePauseNotice()
-        }
     }
 
     val openVolumeNow = rememberUpdatedState(::openVolume)

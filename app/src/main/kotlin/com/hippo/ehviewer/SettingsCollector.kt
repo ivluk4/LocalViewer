@@ -6,7 +6,6 @@ import arrow.core.Either.Companion.catch
 import com.ehviewer.core.preferences.PrefDelegate
 import com.ehviewer.core.util.logcat
 import com.ehviewer.core.util.withIOContext
-import com.hippo.ehviewer.library.MediaStoreWatch
 import com.hippo.ehviewer.library.VideoThumbnail
 import com.hippo.ehviewer.ui.keepNoMediaFileStatus
 import kotlinx.coroutines.CoroutineScope
@@ -60,13 +59,7 @@ suspend fun updateWhenColorfulDarkThemeChanges(enabled: Boolean) {
     applyNightMode(Settings.theme.value)
 }
 
-suspend fun updateWhenLibraryLiveUpdateChanges(enabled: Boolean) {
-    withIOContext {
-        // Arms only if the library screen is already resumed; otherwise the next
-        // onLibraryVisible() registers the observer.
-        if (enabled) MediaStoreWatch.onPrefEnabled() else MediaStoreWatch.stop()
-    }
-}
+suspend fun updateWhenLibraryLiveUpdateChanges(@Suppress("UNUSED_PARAMETER") enabled: Boolean) = Unit
 
 suspend fun updateWhenSaveFileMarkersChanges(enabled: Boolean) {
     if (!enabled) {

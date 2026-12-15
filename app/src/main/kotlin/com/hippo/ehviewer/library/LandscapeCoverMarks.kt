@@ -80,7 +80,7 @@ object LandscapeCoverMarks {
         val gid = when {
             archiveKey.startsWith("smb:") -> streamGid(archiveKey, "smb:", "smba:")
             archiveKey.startsWith("webdav:") -> streamGid(archiveKey, "webdav:", "dava:")
-            else -> LocalHistory.galleryInfoForLocalArchive(archiveKey).gid
+            else -> stableGalleryId(0L, "arch:$archiveKey")
         }
         note(gid, width, height)
     }

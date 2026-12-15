@@ -248,18 +248,10 @@ object FolderSearch {
     }
 
     suspend fun searchZipCentralDirectory(
-        cd: ZipCentralDirectory,
-        inner: String,
-        query: String,
-        includeHidden: Boolean,
-        onHits: suspend (List<BrowseEntryRemote>) -> Unit = {},
-    ): List<BrowseEntryRemote> = deepSearch(
-        searchRoot = inner,
-        query = query,
-        includeHidden = includeHidden,
-        zipAsDir = true,
-        parallelism = 1,
-        listChildren = { prefix -> ZipAsDirListing.listChildren(cd, prefix) },
-        onHits = onHits,
-    )
+        @Suppress("UNUSED_PARAMETER") cd: ZipCentralDirectory,
+        @Suppress("UNUSED_PARAMETER") inner: String,
+        @Suppress("UNUSED_PARAMETER") query: String,
+        @Suppress("UNUSED_PARAMETER") includeHidden: Boolean,
+        @Suppress("UNUSED_PARAMETER") onHits: suspend (List<BrowseEntryRemote>) -> Unit = {},
+    ): List<BrowseEntryRemote> = emptyList()
 }

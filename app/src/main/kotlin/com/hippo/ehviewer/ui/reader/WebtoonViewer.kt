@@ -228,7 +228,7 @@ fun WebtoonViewer(
             onDoubleClick = doubleTap,
         )
 
-    val gap = if (withGaps) 15.dp else 0.dp
+    val gap = if (withGaps) 15.dp else 8.dp
     val contentScale = if (horizontal) ContentScale.FillHeight else ContentScale.FillWidth
     val cacheFraction = if (horizontal) WEBTOON_HORIZONTAL_CACHE_FRACTION else SCROLL_FRACTION
     val itemCount = if (dualPage) dualSpreadCount(pageCount, landscapeCover) else pageCount

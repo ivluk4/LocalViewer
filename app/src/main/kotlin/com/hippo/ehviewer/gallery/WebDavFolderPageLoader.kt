@@ -14,10 +14,7 @@ import com.hippo.ehviewer.image.hdr.readEmbeddedRawJpeg
 import com.hippo.ehviewer.library.BrowseEntryRemote
 import com.hippo.ehviewer.library.BrowseSession
 import com.hippo.ehviewer.library.FolderGalleryIndex
-import com.hippo.ehviewer.library.ZipAsDirListing
-import com.hippo.ehviewer.library.ZipMemberCover
 import com.hippo.ehviewer.util.FileUtils
-import com.hippo.ehviewer.webdav.WebDavArchiveByteSource
 import com.hippo.ehviewer.webdav.WebDavCache
 import com.hippo.ehviewer.webdav.WebDavClient
 import com.hippo.ehviewer.webdav.WebDavGateway
@@ -108,11 +105,7 @@ suspend inline fun <T> useWebDavFolderPageLoader(
                     if (remoteDir.isEmpty()) name else "$remoteDir/$name"
                 }
 
-                // Called only on IO/decode threads; reuse existing ZIP cache paths directly.
-                private fun cachedZipMember(index: Int): Path? {
-                    val (zip, member) = ZipAsDirListing.zipMemberPath(relativeFile(index)) ?: return null
-                    return ZipMemberCover.cachedPath("webdav:${source.id}:$zip", member)
-                }
+                private fun cachedZipMember(@Suppress("UNUSED_PARAMETER") index: Int): Path? = null
 
                 override fun originalFile(index: Int): ReaderOriginalFile = ReaderOriginalFile.WebDav(
                     source.id,
@@ -335,18 +328,7 @@ suspend inline fun <T> useWebDavFolderPageLoader(
                     val name = imageFileNames[index]
                     val cache = WebDavCache.cachePath(source.id, remoteDir, name)
                     if (WebDavCache.isPageCachedOnDisk(cache)) return
-                    if (cachedZipMember(index) != null) return
                     val remote = relativeFile(index)
-                    ZipAsDirListing.zipMemberPath(remote)?.let { (zipRel, member) ->
-                        val bytes = ZipMemberCover.extractBytes(
-                            "webdav:${source.id}:$zipRel",
-                            member,
-                        ) {
-                            WebDavArchiveByteSource(source, password, zipRel, pipeline = false)
-                        } ?: error("Cannot extract ZIP member $member from $zipRel")
-                        if (isDecodedDemand(index)) ramPages[index] = bytes
-                        return
-                    }
                     // RAW images on needs the sensor bytes. Off uses the embedded JPEG only.
                     if (!Settings.readerCameraRaw.value &&
                         isRawStillExtension(FileUtils.getExtensionFromFilename(name))

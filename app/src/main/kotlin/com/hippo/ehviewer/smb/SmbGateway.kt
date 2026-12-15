@@ -4366,7 +4366,7 @@ object SmbGateway {
                     checkpoint()
                     target.setFileInformation(com.hierynomus.msfscc.fileinformation.FileDispositionInformation(false))
                     if (replaceExisting) {
-                        if (!Settings.enableFileDeletion.value) throw com.hippo.ehviewer.library.TransferReplacementDisabled()
+                        throw com.hippo.ehviewer.library.TransferReplacementDisabled()
                         target.rename(dest.pathInShare, true)
                     }
                 } catch (e: Throwable) {

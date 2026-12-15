@@ -16,11 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -30,11 +25,9 @@ import com.ehviewer.core.util.withIOContext
 import com.hippo.ehviewer.EhApplication.Companion.searchDatabase
 import com.hippo.ehviewer.EhApplication.Companion.thumbCache
 import com.hippo.ehviewer.EhApplication.Companion.thumbMemoryCache
-import com.hippo.ehviewer.EhDB
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.asMutableState
 import com.hippo.ehviewer.library.BrowseModePersist
-import com.hippo.ehviewer.library.LocalLibrary
 import com.hippo.ehviewer.library.NetworkFolderIndexCache
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.isAuthenticationSupported
@@ -42,7 +35,6 @@ import com.hippo.ehviewer.ui.main.HttpShare
 import com.hippo.ehviewer.ui.main.NavigationIcon
 import com.hippo.ehviewer.ui.screen.adaptiveTopAppBarColors
 import com.hippo.ehviewer.util.AppConfig
-import com.hippo.ehviewer.util.ArchivePasswordStore
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -97,88 +89,6 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
                 title = stringResource(id = R.string.settings_privacy_secure),
                 state = Settings.enabledSecurity.asMutableState(),
             )
-            val saveHistory = Settings.saveHistory.asMutableState()
-            var previousSaveHistory by remember { mutableStateOf(saveHistory.value) }
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_privacy_save_history),
-                state = saveHistory,
-            )
-            // Nested storage and file-type history toggles.
-            AnimatedVisibility(visible = saveHistory.value) {
-                Column {
-                    SwitchPreference(
-                        title = stringResource(R.string.settings_privacy_save_usb_history),
-                        state = Settings.saveUsbHistory.asMutableState(),
-                    )
-                    SwitchPreference(
-                        title = stringResource(R.string.settings_privacy_save_sd_card_history),
-                        state = Settings.saveSdCardHistory.asMutableState(),
-                    )
-                    SwitchPreference(
-                        title = stringResource(id = R.string.settings_privacy_save_file_history),
-                        state = Settings.saveFileHistory.asMutableState(),
-                    )
-                    SwitchPreference(
-                        title = stringResource(id = R.string.settings_privacy_save_video_history),
-                        state = Settings.saveVideoHistory.asMutableState(),
-                    )
-                    SwitchPreference(
-                        title = stringResource(id = R.string.settings_privacy_save_ebook_history),
-                        state = Settings.saveEbookHistory.asMutableState(),
-                    )
-                    SwitchPreference(
-                        title = stringResource(id = R.string.settings_privacy_save_gallery_history),
-                        state = Settings.saveGalleryHistory.asMutableState(),
-                    )
-                }
-            }
-            SimpleMenuPreferenceInt(
-                title = stringResource(id = R.string.settings_privacy_history_listing),
-                entry = com.hippo.ehviewer.R.array.history_listing_entries,
-                entryValueRes = com.hippo.ehviewer.R.array.history_listing_values,
-                state = Settings.historyListingMode.asMutableState(),
-            )
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_privacy_hide_music_history),
-                state = Settings.hideMusicHistory.asMutableState(),
-            )
-            Media3FrameGrabPreference()
-            // Turning master history off also wipes browse history and device search history.
-            LaunchedEffect(saveHistory.value) {
-                if (previousSaveHistory && !saveHistory.value) {
-                    withIOContext {
-                        EhDB.clearHistoryInfo()
-                        searchDatabase.searchDao().clear()
-                    }
-                }
-                previousSaveHistory = saveHistory.value
-            }
-            val scanHiddenFiles = Settings.scanHiddenFiles.asMutableState()
-            val hiddenFileHistoryMode = Settings.hiddenFileHistoryMode.asMutableState()
-            var previousHiddenFileHistoryMode by remember { mutableStateOf(hiddenFileHistoryMode.value) }
-            LaunchedEffect(hiddenFileHistoryMode.value) {
-                val now = hiddenFileHistoryMode.value
-                if (previousHiddenFileHistoryMode != now) {
-                    previousHiddenFileHistoryMode = now
-                    if (now == Settings.HIDDEN_FILE_HISTORY_SHOW) {
-                        withIOContext { EhDB.clearHiddenHistoryInfo() }
-                    }
-                }
-            }
-            SimpleMenuPreferenceInt(
-                title = stringResource(id = R.string.settings_privacy_hidden_file_history),
-                entry = com.hippo.ehviewer.R.array.hidden_file_history_entries,
-                entryValueRes = com.hippo.ehviewer.R.array.hidden_file_history_values,
-                state = hiddenFileHistoryMode,
-            )
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_privacy_clear_history_on_startup),
-                state = Settings.clearHistoryOnStartup.asMutableState(),
-            )
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_privacy_clear_search_on_startup),
-                state = Settings.clearSearchOnStartup.asMutableState(),
-            )
             SimpleMenuPreferenceInt(
                 title = stringResource(R.string.settings_privacy_hidden_indicator),
                 entry = com.hippo.ehviewer.R.array.hidden_indicator_entries,
@@ -187,48 +97,12 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
             )
             SwitchPreference(
                 title = stringResource(id = R.string.settings_privacy_scan_hidden_files),
-                state = scanHiddenFiles,
-            )
-            // Rescan when the hidden-files gate changes. rescanAll is NonCancellable so
-            // leaving this screen does not drop the write after the walk finishes.
-            var previousScanHidden by remember { mutableStateOf(scanHiddenFiles.value) }
-            LaunchedEffect(scanHiddenFiles.value) {
-                val now = scanHiddenFiles.value
-                if (previousScanHidden != now) {
-                    previousScanHidden = now
-                    runCatching { LocalLibrary.rescanAll() }
-                }
-            }
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_privacy_library_recent_open),
-                state = Settings.libraryRecentOpen.asMutableState(),
-            )
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_privacy_library_show_recent),
-                state = Settings.libraryShowRecent.asMutableState(),
+                state = Settings.scanHiddenFiles.asMutableState(),
             )
             SwitchPreference(
                 title = stringResource(id = R.string.settings_privacy_save_file_markers),
                 state = Settings.saveFileMarkers.asMutableState(),
             )
-            val searchHistoryCleared = stringResource(id = R.string.search_history_cleared)
-            Preference(
-                title = stringResource(id = R.string.clear_search_history),
-            ) {
-                launch {
-                    searchDatabase.searchDao().clear()
-                    launchSnackbar(searchHistoryCleared)
-                }
-            }
-            val folderHideCleared = stringResource(id = R.string.folder_hide_from_history_cleared)
-            Preference(
-                title = stringResource(id = R.string.settings_privacy_clear_folder_hide_from_history),
-            ) {
-                launch {
-                    withIOContext { EhDB.clearHistoryHiddenByFolderMarks() }
-                    launchSnackbar(folderHideCleared)
-                }
-            }
             val folderBrowseModeCleared = stringResource(id = R.string.folder_browse_mode_cleared)
             Preference(
                 title = stringResource(id = R.string.settings_privacy_clear_folder_browse_mode),
@@ -245,24 +119,6 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
                 launch {
                     withIOContext { NetworkFolderIndexCache.clearAll() }
                     launchSnackbar(folderIndexCacheCleared)
-                }
-            }
-            val httpShareAccessCleared = stringResource(id = R.string.http_share_access_cleared)
-            Preference(
-                title = stringResource(id = R.string.settings_privacy_clear_http_share_access),
-            ) {
-                launch {
-                    withIOContext { HttpShare.revokeAllAccess() }
-                    launchSnackbar(httpShareAccessCleared)
-                }
-            }
-            val archivePasswordsCleared = stringResource(id = R.string.archive_passwords_cleared)
-            Preference(
-                title = stringResource(id = R.string.settings_privacy_clear_archive_passwords),
-            ) {
-                launch {
-                    withIOContext { ArchivePasswordStore.clearAll() }
-                    launchSnackbar(archivePasswordsCleared)
                 }
             }
             val appCacheCleared = stringResource(id = R.string.app_cache_cleared)

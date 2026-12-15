@@ -10,12 +10,10 @@ import com.ehviewer.core.database.dao.DownloadLabelDao
 import com.ehviewer.core.database.dao.DownloadsDao
 import com.ehviewer.core.database.dao.FilterDao
 import com.ehviewer.core.database.dao.GalleryDao
-import com.ehviewer.core.database.dao.HistoryDao
 import com.ehviewer.core.database.dao.LibraryRootDao
 import com.ehviewer.core.database.dao.LibraryTrackDao
 import com.ehviewer.core.database.dao.LocalFavoritesDao
 import com.ehviewer.core.database.dao.LocalGalleryDao
-import com.ehviewer.core.database.dao.ProgressDao
 import com.ehviewer.core.database.dao.QuickSearchDao
 import com.ehviewer.core.database.dao.SearchDao
 import com.ehviewer.core.database.dao.SmbSourceDao
@@ -28,12 +26,10 @@ import com.ehviewer.core.database.model.Filter
 import com.ehviewer.core.database.model.FilterModeConverter
 import com.ehviewer.core.database.model.GalleryEntity
 import com.ehviewer.core.database.model.GalleryFtsEntity
-import com.ehviewer.core.database.model.HistoryInfo
 import com.ehviewer.core.database.model.LibraryRootEntity
 import com.ehviewer.core.database.model.LibraryTrackEntity
 import com.ehviewer.core.database.model.LocalFavoriteInfo
 import com.ehviewer.core.database.model.LocalGalleryEntity
-import com.ehviewer.core.database.model.ProgressInfo
 import com.ehviewer.core.database.model.QuickSearch
 import com.ehviewer.core.database.model.Search
 import com.ehviewer.core.database.model.SmbSourceEntity
@@ -42,10 +38,10 @@ import com.ehviewer.core.database.model.WebDavSourceEntity
 @Database(
     entities = [
         GalleryEntity::class, DownloadLabel::class, DownloadEntity::class, DownloadDirname::class, DownloadArtist::class,
-        Filter::class, HistoryInfo::class, LocalFavoriteInfo::class, ProgressInfo::class, QuickSearch::class,
+        Filter::class, LocalFavoriteInfo::class, QuickSearch::class,
         GalleryFtsEntity::class,
     ],
-    version = 25,
+    version = 26,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 4, to = 5, spec = Schema4to5::class),
@@ -68,6 +64,7 @@ import com.ehviewer.core.database.model.WebDavSourceEntity
         AutoMigration(from = 22, to = 23),
         AutoMigration(from = 23, to = 24),
         AutoMigration(from = 24, to = 25),
+        AutoMigration(from = 25, to = 26, spec = Schema25to26::class),
     ],
 )
 @TypeConverters(FilterModeConverter::class)
@@ -78,9 +75,7 @@ abstract class EhDatabase : RoomDatabase() {
     abstract fun downloadLabelDao(): DownloadLabelDao
     abstract fun downloadsDao(): DownloadsDao
     abstract fun filterDao(): FilterDao
-    abstract fun historyDao(): HistoryDao
     abstract fun localFavoritesDao(): LocalFavoritesDao
-    abstract fun progressDao(): ProgressDao
     abstract fun quickSearchDao(): QuickSearchDao
 }
 

@@ -23,14 +23,9 @@ import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOW
 import com.ehviewer.core.ui.component.FastScrollLazyVerticalGrid
 import com.ehviewer.core.util.withIOContext
 import com.hippo.ehviewer.gallery.ReaderSession
-import com.hippo.ehviewer.library.DocumentExtractCache
 import com.hippo.ehviewer.library.FolderSearch
 import com.hippo.ehviewer.library.ReaderImageList
 import com.hippo.ehviewer.library.ReaderPageThumb
-import com.hippo.ehviewer.library.ZipAsDirListing
-import com.hippo.ehviewer.library.ZipPaths
-import com.hippo.ehviewer.library.isPdfFileName
-import com.hippo.ehviewer.library.isZipArchiveFileName
 import com.hippo.ehviewer.ui.main.BrowseCover
 import com.hippo.ehviewer.ui.main.BrowsePhotoGridImageItem
 import com.hippo.ehviewer.ui.main.GalleryGridDefaults
@@ -118,30 +113,13 @@ fun readerPhotoGridSheetMaxWidth(): Dp {
 fun readerGallerySupportsPhotoGrid(args: ReaderScreenArgs): Boolean = when (args) {
     is ReaderScreenArgs.LocalFolder,
     is ReaderScreenArgs.LocalImageList,
-    is ReaderScreenArgs.LocalZipFolder,
     is ReaderScreenArgs.SmbFolder,
     is ReaderScreenArgs.WebDavFolder,
     -> true
-    is ReaderScreenArgs.Archive ->
-        isZipArchiveFileName(args.path.substringAfterLast('/').substringAfterLast('\\')) ||
-            isPdfFileName(args.path)
-    is ReaderScreenArgs.SmbStreamArchive ->
-        isZipArchiveFileName(args.remotePath.substringAfterLast('/').substringAfterLast('\\')) ||
-            isPdfFileName(args.remotePath)
-    is ReaderScreenArgs.WebDavStreamArchive ->
-        isZipArchiveFileName(args.remotePath.substringAfterLast('/').substringAfterLast('\\')) ||
-            isPdfFileName(args.remotePath)
+    else -> false
 }
 
-/** Document-extract cache key used by the PDF reader page loader, or null if not a PDF. */
-fun readerPdfCacheKey(args: ReaderScreenArgs): String? = when (args) {
-    is ReaderScreenArgs.Archive -> args.path.takeIf { isPdfFileName(it) }
-    is ReaderScreenArgs.SmbStreamArchive ->
-        "smb:${args.sourceId}:${args.remotePath}".takeIf { isPdfFileName(args.remotePath) }
-    is ReaderScreenArgs.WebDavStreamArchive ->
-        "webdav:${args.sourceId}:${args.remotePath}".takeIf { isPdfFileName(args.remotePath) }
-    else -> null
-}
+fun readerPdfCacheKey(@Suppress("UNUSED_PARAMETER") args: ReaderScreenArgs): String? = null
 
 fun readerPageFileName(args: ReaderScreenArgs, pageLoader: ReaderSession, index: Int): String {
     val fromArgs = when (args) {
@@ -168,32 +146,15 @@ fun readerPageCover(args: ReaderScreenArgs, fileName: String, index: Int = 0): B
         is ReaderScreenArgs.LocalFolder -> BrowseCover.Local(args.path.toPath() / base)
         is ReaderScreenArgs.LocalImageList ->
             args.paths.ifEmpty { ReaderImageList.paths }.getOrNull(index)?.let { BrowseCover.Local(it.toPath()) }
-        is ReaderScreenArgs.LocalZipFolder -> {
-            val member = ZipAsDirListing.joinPrefix(args.innerRel, name)
-            BrowseCover.Local(ZipPaths.encodePath(args.zipPath, member))
-        }
-        is ReaderScreenArgs.SmbFolder -> {
-            ZipAsDirListing.zipAsDirCoverParts(args.remoteDir, "", name)?.let { (zipRel, member) ->
-                BrowseCover.SmbZipMember(args.sourceId, zipRel, member)
-            } ?: BrowseCover.Smb(
-                args.sourceId,
-                FolderSearch.joinRelative(args.remoteDir, name),
-            )
-        }
-        is ReaderScreenArgs.WebDavFolder -> {
-            ZipAsDirListing.zipAsDirCoverParts(args.remoteDir, "", name)?.let { (zipRel, member) ->
-                BrowseCover.WebDavZipMember(args.sourceId, zipRel, member)
-            } ?: BrowseCover.WebDav(
-                args.sourceId,
-                FolderSearch.joinRelative(args.remoteDir, name),
-            )
-        }
-        is ReaderScreenArgs.Archive ->
-            BrowseCover.Local(ZipPaths.encodePath(args.path, name))
-        is ReaderScreenArgs.SmbStreamArchive ->
-            BrowseCover.SmbZipMember(args.sourceId, args.remotePath, name)
-        is ReaderScreenArgs.WebDavStreamArchive ->
-            BrowseCover.WebDavZipMember(args.sourceId, args.remotePath, name)
+        is ReaderScreenArgs.SmbFolder -> BrowseCover.Smb(
+            args.sourceId,
+            FolderSearch.joinRelative(args.remoteDir, name),
+        )
+        is ReaderScreenArgs.WebDavFolder -> BrowseCover.WebDav(
+            args.sourceId,
+            FolderSearch.joinRelative(args.remoteDir, name),
+        )
+        else -> null
     }
 }
 
@@ -245,8 +206,7 @@ fun ReaderPhotoGridSheet(
                             while (true) {
                                 pageLoader.requestPageSource(index)
                                 val ready = withIOContext {
-                                    DocumentExtractCache.findCachedPage(pdfCacheKey, index) != null ||
-                                        ReaderPageThumb.find("doc:$pdfCacheKey:$index") != null
+                                    ReaderPageThumb.find("doc:$pdfCacheKey:$index") != null
                                 }
                                 if (ready) break
                                 delay(250)

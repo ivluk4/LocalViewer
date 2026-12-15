@@ -491,9 +491,7 @@ object LocalHistory {
         }
     }
 
-    suspend fun recordLibraryGallery(gallery: LocalGalleryEntity) {
-        EhDB.putHistoryInfo(gallery.toBaseGalleryInfo())
-    }
+    suspend fun recordLibraryGallery(@Suppress("UNUSED_PARAMETER") gallery: LocalGalleryEntity) = Unit
 
     /**
      * Browse **directory listing** only (PDF / video / external document open).
@@ -522,7 +520,7 @@ object LocalHistory {
             pages = pages,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(info)
+        Unit
     }
 
     /**
@@ -549,7 +547,7 @@ object LocalHistory {
             pages = pages,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(info)
+        Unit
     }
 
     /**
@@ -575,7 +573,7 @@ object LocalHistory {
             pages = pages,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(info)
+        Unit
     }
 
     /**
@@ -744,10 +742,7 @@ object LocalHistory {
     ) {
         val fallback = path.trimEnd('/').substringAfterLast('/').ifEmpty { "Folder" }
         if (recordFromLocalGalleryInfo(info, pages, fallback)) return
-        val frame = BrowseSession.localStack.lastOrNull() ?: run {
-            info?.let { EhDB.putHistoryInfo(it) }
-            return
-        }
+        val frame = BrowseSession.localStack.lastOrNull() ?: return
         val rel = localFolderHistoryRelative(BrowseSession.localStack, path)
         recordLocalFolderGallery(
             rootId = frame.rootId,
@@ -783,7 +778,7 @@ object LocalHistory {
                 info = info,
             )
         } else {
-            info?.let { EhDB.putHistoryInfo(it) }
+            Unit
         }
     }
 
@@ -846,7 +841,7 @@ object LocalHistory {
             pages = pages.takeIf { it > 0 } ?: info?.pages ?: 0,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(hist)
+        Unit
     }
 
     /** SMB folder gallery. [thumbKey] = [HistoryThumbKey.smb] (cache-hit only in History UI). */
@@ -871,7 +866,7 @@ object LocalHistory {
             pages = pages.takeIf { it > 0 } ?: info?.pages ?: 0,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(hist)
+        Unit
     }
 
     /** WebDAV folder gallery. [thumbKey] = [HistoryThumbKey.webdav]. */
@@ -896,15 +891,12 @@ object LocalHistory {
             pages = pages.takeIf { it > 0 } ?: info?.pages ?: 0,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(hist)
+        Unit
     }
 
     /** Prefer a newly supplied key; otherwise keep the row's existing thumbKey. */
-    private suspend fun resolveThumbKey(gid: Long, coverPath: String?): String? {
-        val incoming = coverPath?.takeIf { it.isNotBlank() }
-        if (incoming != null) return incoming
-        return EhDB.loadGalleryInfo(gid)?.thumbKey
-    }
+    private suspend fun resolveThumbKey(@Suppress("UNUSED_PARAMETER") gid: Long, coverPath: String?): String? =
+        coverPath?.takeIf { it.isNotBlank() }
 
     /**
      * GalleryInfo used for read progress + history for a local archive path.
@@ -949,7 +941,7 @@ object LocalHistory {
         val info = galleryInfoForLocalArchive(path, title, coverPath, pages)
         // Prefer supplied / cached cover; keep prior thumbKey when still blank.
         info.thumbKey = resolveThumbKey(info.gid, info.thumbKey)
-        EhDB.putHistoryInfo(info)
+        Unit
     }
 
     /** Disk-hit only: [ArchiveCoverCache] first-page JPEG for a local archive path. */
@@ -987,7 +979,7 @@ object LocalHistory {
         )
         // Same gid as progress FK; full archive identity so stubs are not token=local.
         ensureGalleryForProgress(hist)
-        EhDB.putHistoryInfo(hist)
+        Unit
     }
 
     /**
@@ -1018,7 +1010,7 @@ object LocalHistory {
             favoriteSlot = NOT_FAVORITED,
         )
         ensureGalleryForProgress(hist)
-        EhDB.putHistoryInfo(hist)
+        Unit
     }
 
     /**
@@ -1047,7 +1039,7 @@ object LocalHistory {
             pages = 0,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(info)
+        Unit
     }
 
     /** SMB video / regular / external file. */
@@ -1075,7 +1067,7 @@ object LocalHistory {
             pages = 0,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(hist)
+        Unit
     }
 
     /** WebDAV video / regular / external file. */
@@ -1103,18 +1095,14 @@ object LocalHistory {
             pages = 0,
             favoriteSlot = NOT_FAVORITED,
         )
-        EhDB.putHistoryInfo(hist)
+        Unit
     }
 
     /**
      * Ensure GALLERIES row exists for progress FK without bumping History and without
      * clobbering an existing history identity (folder/archive tokens + path uploader).
      */
-    suspend fun ensureGalleryForProgress(info: BaseGalleryInfo) {
-        if (EhDB.loadGalleryInfo(info.gid) == null) {
-            EhDB.putGalleryInfo(info.asEntity())
-        }
-    }
+    suspend fun ensureGalleryForProgress(@Suppress("UNUSED_PARAMETER") info: BaseGalleryInfo) = Unit
 
     private fun normalizeRel(relativePath: String): String = relativePath.trim('/').let { if (it == "." || it.isEmpty()) "" else it }
 
@@ -1188,9 +1176,7 @@ object LocalHistory {
         deleteMatchingHistory { historyMatchesRemovedLibraryGallery(it, ids, paths) }
     }
 
-    private suspend fun deleteMatchingHistory(owned: (GalleryInfo) -> Boolean) {
-        EhDB.historyListFlow.first().filter(owned).forEach { EhDB.deleteHistoryInfo(it) }
-    }
+    private suspend fun deleteMatchingHistory(@Suppress("UNUSED_PARAMETER") owned: (GalleryInfo) -> Boolean) = Unit
 
     private fun encodeLocalBrowse(rootId: Long, relativePath: String): String = "$rootId$PATH_SEP$relativePath"
 

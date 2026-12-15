@@ -126,3 +126,7 @@ class Schema20to21 : AutoMigrationSpec {
 // Virtual tables can't be altered, so we use rename to recreate it
 @RenameTable(fromTableName = "GalleryFts", toTableName = "GALLERIES_FTS")
 class Schema21to22 : AutoMigrationSpec
+
+@DeleteTable(tableName = "HISTORY")
+@DeleteTable(tableName = "PROGRESS")
+class Schema25to26 : AutoMigrationSpec

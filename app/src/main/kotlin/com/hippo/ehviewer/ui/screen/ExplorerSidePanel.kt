@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -141,8 +142,6 @@ import com.hippo.ehviewer.library.toBaseGalleryInfo
 import com.hippo.ehviewer.smb.SmbRepository
 import com.hippo.ehviewer.ui.destinations.BrowseScreenDestination
 import com.hippo.ehviewer.ui.destinations.FolderBrowserScreenDestination
-import com.hippo.ehviewer.ui.destinations.HistoryScreenDestination
-import com.hippo.ehviewer.ui.destinations.LibraryScreenDestination
 import com.hippo.ehviewer.ui.destinations.SmbBrowserScreenDestination
 import com.hippo.ehviewer.ui.destinations.WebDavBrowserScreenDestination
 import com.hippo.ehviewer.ui.main.BrowseSectionHeader
@@ -152,13 +151,6 @@ import com.hippo.ehviewer.ui.main.LocalBrowseListHeaderInset
 import com.hippo.ehviewer.ui.main.SquareGridMode
 import com.hippo.ehviewer.ui.main.UploadTransfers
 import com.hippo.ehviewer.ui.main.rememberUploadLocalDestinationPicker
-import com.hippo.ehviewer.ui.music.LocalMusicPlayer
-import com.hippo.ehviewer.ui.music.LocalOpenMusicFolder
-import com.hippo.ehviewer.ui.music.MiniPlayer
-import com.hippo.ehviewer.ui.music.MusicTrack
-import com.hippo.ehviewer.ui.music.PlaylistPicker
-import com.hippo.ehviewer.ui.music.folderTarget
-import com.hippo.ehviewer.ui.music.rememberMusicShelf
 import com.hippo.ehviewer.ui.navToLocalFolderReader
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.openLocalBrowseDir
@@ -182,12 +174,6 @@ class ExplorerPanelActions {
     var open: () -> Unit = {}
     var close: () -> Unit = {}
     var toggle: () -> Unit = {}
-    internal var playlistRequest by mutableStateOf<(suspend () -> List<MusicTrack>)?>(null)
-
-    internal fun addToPlaylist(load: suspend () -> List<MusicTrack>) {
-        playlistRequest = load
-        open()
-    }
 }
 
 val LocalExplorerPanel = compositionLocalOf { ExplorerPanelActions() }
@@ -329,16 +315,13 @@ fun ExplorerSidePanelHost(
     }
     DisposableEffect(panelActions) {
         onDispose {
-            panelActions.playlistRequest = null
             panelActions.open = {}
             panelActions.close = {}
             panelActions.toggle = {}
         }
     }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val player = LocalMusicPlayer.current
     val closeFromBack = rememberUpdatedState {
-        player.expanded = false
         closePanel()
     }
     val backCallback = remember {
@@ -352,7 +335,6 @@ fun ExplorerSidePanelHost(
     var panelWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(panelOpen) {
         if (panelWasOpen && !panelOpen) {
-            panelActions.playlistRequest = null
             if (UploadTransfers.choosingDestination) UploadTransfers.cancelDestination()
         }
         panelWasOpen = panelOpen
@@ -384,31 +366,8 @@ fun ExplorerSidePanelHost(
     val screenW = configuration.screenWidthDp.dp
     val screenH = configuration.screenHeightDp.dp
     val foldOpen = foldableUnfolded()
-    LaunchedEffect(panelOpen, player.previewing) {
-        if (panelOpen) player.hidePreview()
-    }
-    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     BoxWithConstraints(
-        Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }
-            .pointerInput(player) {
-                awaitEachGesture {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    if (!player.expanded) return@awaitEachGesture
-                    val down = event.changes.firstOrNull() ?: return@awaitEachGesture
-                    if (down.position + origin in player.bounds) return@awaitEachGesture
-                    if (event.type == PointerEventType.Scroll) {
-                        player.expanded = false
-                        return@awaitEachGesture
-                    }
-                    if (event.type != PointerEventType.Press) return@awaitEachGesture
-                    do {
-                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                            ?: return@awaitEachGesture
-                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
-                    } while (change.pressed)
-                    player.expanded = false
-                }
-            },
+        Modifier.fillMaxSize(),
     ) {
         val endPad = if (phonePortrait) 0.dp else 40.dp
         val topBarClearance = if (tablet || phonePortrait) TopAppBarDefaults.TopAppBarExpandedHeight else 0.dp
@@ -423,7 +382,7 @@ fun ExplorerSidePanelHost(
             listColumns = layout.columns,
             widthCap = widthCap,
             heightCap = heightCap,
-            playerDocked = player.docked && player.visible,
+            playerDocked = false,
         )
         val endInsetPx = WindowInsets.safeDrawing.getRight(density, LocalLayoutDirection.current)
         val slidePx = with(density) {
@@ -471,13 +430,7 @@ fun ExplorerSidePanelHost(
             }
             val rawOffset = panelState.currentOffset
             val offset = if (rawOffset.isNaN()) slidePx else rawOffset
-            val docked = player.docked && player.visible
-            val radiusFraction by animateFloatAsState(if (docked) 1f else 0f)
-            val panelCorner = ShapeDefaults.ExtraLarge.topStart
-            val playerCorner = MaterialTheme.shapes.medium.topStart
-            val shape = RoundedCornerShape(object : androidx.compose.foundation.shape.CornerSize {
-                override fun toPx(shapeSize: androidx.compose.ui.geometry.Size, density: androidx.compose.ui.unit.Density): Float = androidx.compose.ui.util.lerp(panelCorner.toPx(shapeSize, density), playerCorner.toPx(shapeSize, density), radiusFraction)
-            })
+            val shape = ShapeDefaults.ExtraLarge
             Column(
                 modifier = Modifier
                     .align(if (phonePortrait) Alignment.TopCenter else Alignment.TopEnd)
@@ -492,11 +445,7 @@ fun ExplorerSidePanelHost(
                     )
                     .padding(
                         top = topBarClearance + PanelMargin,
-                        bottom = when {
-                            phoneLandscape -> PanelMargin
-                            docked -> PlayerGap
-                            else -> 0.dp
-                        },
+                        bottom = if (phoneLandscape) PanelMargin else 0.dp,
                         end = if (phonePortrait) 0.dp else endPad,
                     )
                     .then(
@@ -530,19 +479,6 @@ fun ExplorerSidePanelHost(
                             panelOpen = panelOpen,
                             onNavigated = { closePanel() },
                         )
-                    }
-                }
-                if (panelOpen || offset < slidePx) {
-                    androidx.compose.runtime.key(player.undockSwipeId) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = docked,
-                            enter = androidx.compose.animation.slideInVertically { it } + expandVertically(expandFrom = Alignment.Top, clip = false),
-                            exit = androidx.compose.animation.slideOutVertically { it } + shrinkVertically(shrinkTowards = Alignment.Top, clip = false),
-                        ) {
-                            // Leave the explorer header and a path row accessible above the taller tablet queue.
-                            val playerCap = if (tablet) (heightCap - 144.dp).coerceAtLeast(0.dp) else heightCap * 0.65f
-                            MiniPlayer(player, Modifier.fillMaxWidth().padding(top = PlayerGap).heightIn(max = playerCap), docked = true)
-                        }
                     }
                 }
             }
@@ -581,13 +517,6 @@ private fun ExplorerPanel(
     onNavigated: () -> Unit,
 ) {
     var showFavorites by rememberSaveable { mutableStateOf(false) }
-    val request = LocalExplorerPanel.current.playlistRequest
-    if (request != null) {
-        CompositionLocalProvider(LocalExplorerTablet provides tablet) {
-            androidx.compose.runtime.key(request) { PlaylistPicker(request, tablet, onNavigated) }
-        }
-        return
-    }
     val choosingUpload = UploadTransfers.choosingDestination
     LaunchedEffect(choosingUpload) { if (choosingUpload) showFavorites = false }
     var gridReady by remember { mutableStateOf(showFavorites) }
@@ -684,20 +613,6 @@ private fun ExplorerPanel(
                         ) { if (!choosingUpload) showFavorites = !showFavorites },
                 )
             }
-            val music = LocalMusicPlayer.current
-            val explorer = LocalExplorerPanel.current
-            Icon(
-                Icons.Default.MusicNote,
-                contentDescription = stringResource(com.hippo.ehviewer.R.string.music_player),
-                modifier = Modifier.padding(8.dp).size(headerIconSize).clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    music.show()
-                    if (!music.docked && !choosingUpload) explorer.close()
-                },
-                tint = if (music.visible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             if (!choosingUpload) {
                 Icon(
                     Icons.Default.Palette,
@@ -814,10 +729,6 @@ private fun ExplorerWindowList(
     val smb by SmbRepository.sourcesFlow().collectAsState(initial = emptyList())
     val webDav by WebDavRepository.sourcesFlow().collectAsState(initial = emptyList())
     val savedRaw by Settings.savedExplorerPaths.collectAsState()
-    val musicPlayer = LocalMusicPlayer.current
-    val openMusicFolder = LocalOpenMusicFolder.current
-    val showPlaylists by Settings.musicShowPlaylists.collectAsState()
-    val musicRows = if (showPlaylists) rememberMusicShelf() else emptyList()
     val uploadsRaw by Settings.savedUploads.collectAsState()
     val uploads = remember(uploadsRaw) { SavedUploads.decode(uploadsRaw) }
     val saved = remember(savedRaw, roots, smb, webDav) {
@@ -1018,44 +929,8 @@ private fun ExplorerWindowList(
                         },
                     )
                 }
-                if (showPlaylists) {
-                    for (artist in listOf(false, true)) {
-                        item(key = "music-header-$artist") {
-                            BrowseSectionHeader(
-                                stringResource(if (artist) com.hippo.ehviewer.R.string.music_artists else com.hippo.ehviewer.R.string.music_playlists),
-                                onClick = onToggleMode,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        items(musicRows.filter { it.artist == artist }, key = { "music-${it.key}" }) { row ->
-                            ExplorerPathRow(
-                                title = row.name,
-                                subtitle = row.songs?.let { stringResource(com.hippo.ehviewer.R.string.music_tracks, it.size) } ?: row.folder?.path.orEmpty(),
-                                leadingIcon = if (artist) Icons.Default.Person else Icons.AutoMirrored.Filled.QueueMusic,
-                                active = false,
-                                onClick = {
-                                    if (artist) {
-                                        openMusicFolder?.invoke(row.folderTarget())
-                                    } else {
-                                        musicPlayer.loadBookmark(row)
-                                    }
-                                    onNavigated()
-                                },
-                                trailing = {
-                                    if (!artist) {
-                                        ExplorerRowAction(
-                                            onClick = { musicPlayer.loadBookmark(row, append = true) },
-                                            icon = Icons.Default.Queue,
-                                            contentDescription = stringResource(com.hippo.ehviewer.R.string.music_add_playlist),
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
         }
+    }
     }
 }
 
@@ -1149,28 +1024,6 @@ private fun ExplorerFavoritesGrid(
                         onNavigated()
                     },
                     onLongClick = { BrowseFavorites.toggleWebDav(source.id) },
-                )
-            }
-        }
-        if (roots.isNotEmpty()) {
-            item(key = "src-dir", span = { GridItemSpan(maxLineSpan) }) {
-                BrowseSectionHeader(
-                    stringResource(R.string.folder),
-                    onClick = onToggleMode,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            items(roots, key = { "root-${it.id}" }) { root ->
-                FavoriteSourceGridCell(
-                    fav = FavoriteBrowseSource.Local(root),
-                    iconSize = iconSize,
-                    labelStyle = labelStyle,
-                    aspectRatio = SquareGridMode.SQUARE_ASPECT_RATIO,
-                    onClick = {
-                        openLocalRootWindow(navigator, root, navTab)
-                        onNavigated()
-                    },
-                    onLongClick = { BrowseFavorites.toggleLocal(root.id) },
                 )
             }
         }
@@ -1341,7 +1194,7 @@ private fun showWindow(
                     popUpTo(SmbBrowserScreenDestination) { inclusive = true }
                 replace && window.kind == ExplorerWindows.Kind.WebDav ->
                     popUpTo(WebDavBrowserScreenDestination) { inclusive = true }
-                else -> popUpTo(LibraryScreenDestination) { saveState = false }
+                else -> popUpTo(BrowseScreenDestination) { saveState = false }
             }
             launchSingleTop = true
         }
@@ -1376,15 +1229,11 @@ private fun showWindow(
 }
 
 /** Last window closed: leave every folder route and show the nav tab that opened them. */
-private fun returnToNavTab(navigator: DestinationsNavigator, tab: NavTabWindows.Tab?) {
-    val direction = when (tab) {
-        NavTabWindows.Tab.Browse -> BrowseScreenDestination
-        NavTabWindows.Tab.History -> HistoryScreenDestination
-        NavTabWindows.Tab.Library, null -> LibraryScreenDestination
-    }
+private fun returnToNavTab(navigator: DestinationsNavigator, @Suppress("UNUSED_PARAMETER") tab: NavTabWindows.Tab?) {
+    val direction = BrowseScreenDestination
     if (navigator.popBackStack(direction, inclusive = false)) return
     navigator.navigate(direction) {
-        popUpTo(LibraryScreenDestination) { saveState = false }
+        popUpTo(BrowseScreenDestination) { saveState = false }
         launchSingleTop = true
         restoreState = false
     }
@@ -1465,6 +1314,49 @@ private fun openSaved(
                 )
                 bindOpenedWindow(navTab)
             }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteSourceGridCell(
+    fav: FavoriteBrowseSource,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = onClick,
+    iconSize: androidx.compose.ui.unit.Dp = 32.dp,
+    labelStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelMedium,
+    modifier: Modifier = Modifier,
+    aspectRatio: Float? = null,
+) {
+    androidx.compose.material3.ElevatedCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(aspectRatio ?: 1f)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        colors = GalleryGridDefaults.cardColors(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                imageVector = when (fav) {
+                    is FavoriteBrowseSource.Smb -> Icons.Default.Lan
+                    is FavoriteBrowseSource.WebDav -> Icons.Default.Cloud
+                    else -> Icons.Default.Folder
+                },
+                contentDescription = null,
+                modifier = Modifier.size(iconSize),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+            Text(
+                text = fav.displayName,
+                style = labelStyle,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

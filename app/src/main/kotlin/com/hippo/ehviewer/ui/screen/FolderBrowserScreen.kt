@@ -102,7 +102,6 @@ import com.hippo.ehviewer.library.LocalLibrary
 import com.hippo.ehviewer.library.LocalListingJobs
 import com.hippo.ehviewer.library.MediaStoreFs
 import com.hippo.ehviewer.library.MediaStorePathQuery
-import com.hippo.ehviewer.library.MediaStoreWatch
 import com.hippo.ehviewer.library.ReaderGalleryPlaylist
 import com.hippo.ehviewer.library.SavedExplorerPaths
 import com.hippo.ehviewer.library.TransferLocation
@@ -142,13 +141,10 @@ import com.hippo.ehviewer.shortcuts.FolderShortcutTarget
 import com.hippo.ehviewer.ui.ExplorerGestureEnabled
 import com.hippo.ehviewer.ui.LocalShowNavShortcutFab
 import com.hippo.ehviewer.ui.OpenFileExternally
-import com.hippo.ehviewer.ui.OpenPdfBySettings
 import com.hippo.ehviewer.ui.OpenPdfExternally
 import com.hippo.ehviewer.ui.PdfReaderMode
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.destinations.BrowseScreenDestination
-import com.hippo.ehviewer.ui.destinations.HistoryScreenDestination
-import com.hippo.ehviewer.ui.destinations.LibraryScreenDestination
 import com.hippo.ehviewer.ui.main.BrowseArchiveGalleryRow
 import com.hippo.ehviewer.ui.main.BrowseArchiveGridItem
 import com.hippo.ehviewer.ui.main.BrowseCover
@@ -192,11 +188,6 @@ import com.hippo.ehviewer.ui.main.rememberPhotoGridProgressIndex
 import com.hippo.ehviewer.ui.main.rememberRecentStripExpanded
 import com.hippo.ehviewer.ui.main.selectable
 import com.hippo.ehviewer.ui.main.toPick
-import com.hippo.ehviewer.ui.music.BindMusicScroll
-import com.hippo.ehviewer.ui.music.MusicAlbum
-import com.hippo.ehviewer.ui.music.MusicAlbumList
-import com.hippo.ehviewer.ui.music.MusicCell
-import com.hippo.ehviewer.ui.music.rememberMusicFolder
 import com.hippo.ehviewer.ui.navToLocalFolderReader
 import com.hippo.ehviewer.ui.navToLocalZipFolderReader
 import com.hippo.ehviewer.ui.navToReader
@@ -291,7 +282,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
     val showScrollFab by remember {
         derivedStateOf { scrollBehavior.state.collapsedFraction < 0.5f }
     }
-    BindMusicScroll(showScrollFab)
     // Restore before filteredEntries / list so Search-section items exist when scroll applies.
     BindBrowseFolderSearch(
         folderKey = searchFolderKey.ifEmpty { null },
@@ -405,7 +395,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         )
     }
     val filteredEntries = filteredResult.entries
-    var musicAlbum by remember(folderId, virtual, contentMode) { mutableStateOf<MusicAlbum?>(null) }
     val effectiveContentMode = filteredResult.effectiveMode
 
     /**
@@ -576,7 +565,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         } else {
             frame.relativePath
         }
-        val db = libraryDirectFileMtimes(LocalLibrary.galleriesForRoot(frame.rootId), frame.rootId, folder)
+        val db = emptyMap<String, Long>()
         val root = LocalLibrary.loadRoot(frame.rootId)
         val rootPath = root?.let { LocalLibrary.rootPath(it) }
         val indexed = if (rootPath == null) {
@@ -984,19 +973,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         }
     }
 
-    // Gallery grids opened from Library are part of its live-update surface too.
-    val liveLibraryGrid = fromLibrary && photoGrid && stack.lastOrNull()?.isZipBrowse == false
-    if (liveLibraryGrid) {
-        LifecycleResumeEffect(photoGridKey) {
-            MediaStoreWatch.onLibraryVisible()
-            onPauseOrDispose { MediaStoreWatch.onLibraryHidden() }
-        }
-    }
-    val localIndexRevision by FolderGalleryIndex.localRevision.collectAsState()
-    LaunchedEffect(liveLibraryGrid, photoGridKey, localIndexRevision) {
-        if (liveLibraryGrid && localIndexRevision > 0) reload(refreshPhotoGrid = true)
-    }
-
     /** Force the next stack-driven [reload] (zip-as-dir toggle leaving a zip frame). */
     var forceNextLoad by remember { mutableStateOf(false) }
     var listingWindowId by remember { mutableStateOf(explorerWindowId) }
@@ -1340,32 +1316,13 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
 
     /** Same jump as the Back-to Browse/History/Library FAB. */
     fun jumpBackToOrigin() {
-        folderExitHistory.record()
-        when {
-            fromHistory -> {
-                if (!navigator.popBackStack(HistoryScreenDestination, inclusive = false)) {
-                    navigator.navigate(HistoryScreenDestination) { launchSingleTop = true }
-                }
-            }
-            fromLibrary || fromSidePanel -> {
-                if (!navigator.popBackStack(LibraryScreenDestination, inclusive = false)) {
-                    navigator.navigate(LibraryScreenDestination) { launchSingleTop = true }
-                }
-            }
-            else -> {
-                if (!navigator.popBackStack(BrowseScreenDestination, inclusive = false)) {
-                    navigator.navigate(BrowseScreenDestination) { launchSingleTop = true }
-                }
-            }
+        if (!navigator.popBackStack(BrowseScreenDestination, inclusive = false)) {
+            navigator.navigate(BrowseScreenDestination) { launchSingleTop = true }
         }
     }
 
     val hideBackToFab by Settings.hideBackToFab.collectAsState()
     fun onTopBarBack() {
-        if (musicAlbum != null) {
-            musicAlbum = null
-            return
-        }
         if (folderSelect.selecting) {
             folderSelect.exitSelectMode()
             return
@@ -2092,16 +2049,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         }
     }
 
-    fun openPdfSecondary(entry: BrowseEntry.ArchiveGallery) {
-        when (Settings.pdfReaderMode.value) {
-            PdfReaderMode.AUTO -> OpenPdfBySettings.launchOtherBuiltin(
-                context,
-                ReaderScreenArgs.Archive(entry.path.toString()),
-            )
-            PdfReaderMode.PDF, PdfReaderMode.EXTERNAL -> openArchiveReader(entry, skipPdfPrimary = true)
-            else -> openPdfReader(entry)
-        }
-    }
+    fun openPdfSecondary(@Suppress("UNUSED_PARAMETER") entry: BrowseEntry.ArchiveGallery) = Unit
 
     /**
      * Long-press archive (zip/rar/7z/…) → system "Open with" picker.
@@ -2288,26 +2236,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
      * Library video folder → library Media3 toggle. Other local folders → local-files
      * toggle. Main Media3 switch covers both. Long-press uses the other player.
      */
-    fun videoOpensInApp(fileName: String, longPress: Boolean): Boolean {
-        val skipUnsupported = shouldSkipMedia3UnsupportedVideo(fileName)
-        return if (videoFolder) {
-            libraryVideoFileUsesMedia3(
-                media3 = Settings.useMedia3Player.value,
-                media3ForLibrary = Settings.useMedia3PlayerForLibrary.value,
-                videoMode = LibraryVideoMode.Folders,
-                libraryVideoFolder = true,
-                longPress = longPress,
-                skipUnsupported = skipUnsupported,
-            )
-        } else {
-            localFolderVideoUsesMedia3(
-                media3 = Settings.useMedia3Player.value,
-                media3ForLocalFiles = Settings.useMedia3PlayerForLocalFiles.value,
-                longPress = longPress,
-                skipUnsupported = skipUnsupported,
-            )
-        }
-    }
+    fun videoOpensInApp(fileName: String, longPress: Boolean): Boolean = remoteFolderVideoUsesMedia3(
+        media3 = Settings.useMedia3Player.value,
+        longPress = longPress,
+        skipUnsupported = shouldSkipMedia3UnsupportedVideo(fileName),
+    )
 
     /** Primary action: in-app when [videoOpensInApp] is on, else external. */
     fun openVideoPrimary(path: okio.Path) {
@@ -2749,7 +2682,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
             )
         },
         onOpenInNewTab = { openLocalFolderInNewTab(dir.name, dir.path, dir.relativeName) },
-        onSaveMusicFolder = if (dir.virtual || stack.lastOrNull()?.isZipBrowse == true) null else folderId?.let { id -> { artist -> com.hippo.ehviewer.ui.music.saveMusicFolder(context, id, dir.relativeName, dir.path.toString(), artist) } },
         onSaveToPaths = { saveLocalFolderToPaths(dir.name, dir.path, dir.relativeName) },
         shortcut = localShortcut(dir.relativeName, true, dir.name),
         onUnsupported = { notSupportedAction() },
@@ -3019,7 +2951,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                         if (search.active) {
                             BrowseTopBarSearchField(state = search, hint = searchHint)
                         } else {
-                            BrowseTopBarFolderTitle(musicAlbum?.title ?: title, onClick = scrollToTop::scroll)
+                            BrowseTopBarFolderTitle(title, onClick = scrollToTop::scroll)
                         }
                     },
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
@@ -3053,7 +2985,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                     try {
                                         reload(force = true)
                                     } finally {
-                                        MediaStoreWatch.resumeAfterManualRefresh()
                                         refreshing = false
                                     }
                                 }
@@ -3103,7 +3034,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         },
     ) { padding ->
         CompositionLocalProvider(LocalSquareGridModeOverride provides effectiveSquareGridMode) {
-            var scanningMusic by remember(folderId) { mutableStateOf(false) }
+            var scanningMusic = false
             PullToRefreshBox(
                 isRefreshing = refreshing || loading || scanningMusic,
                 onRefresh = {
@@ -3112,7 +3043,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                         try {
                             reload(force = true)
                         } finally {
-                            MediaStoreWatch.resumeAfterManualRefresh()
                             refreshing = false
                         }
                     }
@@ -3298,31 +3228,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                 ).toPick()
                             }
                         }
-                        val music = rememberMusicFolder(
-                            onScanning = { scanningMusic = it },
-                            folderKey = stack.lastOrNull()?.let { com.hippo.ehviewer.library.NetworkFolderIndexCache.MusicFolderKey("local", it.rootId, it.relativePath) },
-                            files = if (stack.lastOrNull()?.isZipBrowse == true) emptyList() else files,
-                            fileListing = effectiveContentMode == BrowseContentMode.Folder,
-                            musicMode = effectiveContentMode == BrowseContentMode.Music,
-                            group = (autoMode || effectiveContentMode == BrowseContentMode.Music) && !folderSelect.selecting,
-                            promotion = { it.promotedMusic },
-                            covers = (if (autoMode || effectiveContentMode == BrowseContentMode.Music) displayEntries.withManualHidden(folderId, manualHiddenKeys).filter { !it.isHidden } else filteredEntries).filterIsInstance<BrowseEntry.RegularFile>(),
-                            enabled = true,
-                            name = { it.name },
-                            source = { BrowseCover.Local(it.path) },
-                            size = { it.size },
-                            modified = { it.lastModifiedMs },
-                        )
-                        val album = musicAlbum
-                        BackHandler(enabled = album != null) { musicAlbum = null }
-                        val visibleFiles = files.filterNot { it in music.tracks }
-                        val musicFiles = music.musicFiles
+                        val visibleFiles = files
                         SideEffect {
                             folderSelect.sectionKeys = mapOf(
                                 BrowseFolderSection.Directories to dirs.map { localSelectKey("d:${it.relativeName}") },
                                 BrowseFolderSection.Galleries to galleries.map { localEntrySelectKey(it) },
-                                BrowseFolderSection.Music to musicFiles.map { localSelectKey("f:${it.path}") },
-                                BrowseFolderSection.Playlists to music.playlists.map { localSelectKey("f:${it.path}") },
                                 BrowseFolderSection.Videos to videos.map { localSelectKey("v:${it.path}") },
                                 BrowseFolderSection.Documents to documents.map { localEntrySelectKey(it) },
                                 BrowseFolderSection.Files to visibleFiles.map { localSelectKey("f:${it.path}") },
@@ -3332,8 +3242,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                             folderSelect.sectionSelect = mapOf(
                                 BrowseFolderSection.Directories to { picksFor(dirs) },
                                 BrowseFolderSection.Galleries to { picksFor(galleries) },
-                                BrowseFolderSection.Music to { picksFor(musicFiles) },
-                                BrowseFolderSection.Playlists to { picksFor(music.playlists) },
                                 BrowseFolderSection.Videos to { picksFor(videos) },
                                 BrowseFolderSection.Documents to { picksFor(documents) },
                                 BrowseFolderSection.Files to { picksFor(visibleFiles) },
@@ -3483,24 +3391,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                 }
                                 is BrowseEntry.RegularFile -> {
                                     val isImage = isImageFileName(entry.name.substringAfterLast('/'))
-                                    val song = music.tracks[entry]
-                                    if (song != null) {
-                                        MusicCell(
-                                            song,
-                                            music.queueFor(song),
-                                            grid,
-                                            itemMod,
-                                            browser = music,
-                                            enabled = music.enabled,
-                                            scanOnPlay = music.scanOnPlay,
-                                            folderTracks = music.siblings(song),
-                                            cue = music.cueAlbums[entry],
-                                            useFileName = music.fileListing,
-                                            playlistTitle = music.playlistTitle(entry),
-                                            openPlaylist = { musicAlbum = it },
-                                            overflow = fileOverflow(entry.path, entry.relativeName, entry.size, entry.lastModifiedMs),
-                                        )
-                                    } else if (grid) {
+                                    if (grid) {
                                         if (isImage) {
                                             BrowsePhotoGridImageItem(
                                                 modifier = itemMod,
@@ -3632,9 +3523,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
 
                         fun LazyGridScope.contentSections(grid: Boolean): Boolean = browseFolderSections(
                             grid = grid,
-                            music = music,
                             mode = effectiveContentMode,
-                            openAlbum = { musicAlbum = it },
                             directories = dirs,
                             galleries = galleries,
                             videos = videos,
@@ -3758,17 +3647,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                     )
                                 }
                             }
-                        } else if (album != null) {
-                            val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                            scrollToTop.Attach(gridState)
-                            MusicAlbumList(
-                                album,
-                                gridState,
-                                Modifier.nestedScroll(scrollBehavior.nestedScrollConnection).fillMaxSize(),
-                                browser = music,
-                                hidden = { song -> music.fileFor(song)?.isHidden == true },
-                                fileOverflow = { song -> music.fileFor(song)?.let { fileOverflow(it.path, it.relativeName, it.size, it.lastModifiedMs) } },
-                            )
                         } else if (useGrid) {
                             val gridState = rememberBrowseGridState(pathKey, scrollLayoutKey)
                             scrollToTop.Attach(gridState)

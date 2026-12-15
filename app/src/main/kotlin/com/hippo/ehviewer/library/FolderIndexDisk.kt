@@ -32,22 +32,6 @@ import kotlinx.serialization.json.jsonPrimitive
 internal class FolderIndexDisk(val sourceDir: File) {
     data class Meta(val version: Int, val configKey: String)
 
-    // Keep tag updates independent of the (potentially much larger) directory listing.
-    private fun musicFile(dir: String) = File(listingFile(sourceDir, dir).path + ".music")
-
-    fun readMusic(dir: String): MutableMap<String, IndexedMusic> = decodeFile<MutableMap<String, IndexedMusic>>(musicFile(dir)) ?: mutableMapOf()
-
-    fun writeMusic(dir: String, tags: Map<String, IndexedMusic>) {
-        val file = musicFile(dir)
-        if (tags.isEmpty()) file.delete() else encodeFile(file, tags)
-    }
-
-    private fun groupsFile(dir: String) = File(musicFile(dir).path + ".groups")
-
-    fun readGroups(dir: String): IndexedGroups? = decodeFile<IndexedGroups>(groupsFile(dir))
-
-    fun writeGroups(dir: String, groups: IndexedGroups) = encodeFile(groupsFile(dir), groups)
-
     fun readMeta(): Meta? {
         val file = metaFile(sourceDir)
         val parsed = decodeFile<FolderIndexMetaFile>(file) ?: return null
@@ -73,12 +57,7 @@ internal class FolderIndexDisk(val sourceDir: File) {
             dir = key,
             entries = compactListingEntries(entries).map(FolderIndexEntryFile::fromRemote),
         )
-        if (!encodeFile(file, dto)) return false
-        if (musicFile(key).isFile) {
-            val tags = readMusic(key)
-            if (tags.retainCurrentMusic(entries)) writeMusic(key, tags)
-        }
-        return true
+        return encodeFile(file, dto)
     }
 
     /**
@@ -89,8 +68,6 @@ internal class FolderIndexDisk(val sourceDir: File) {
         val prefix = normalizeDir(relativeDir)
         if (prefix.isEmpty()) return
         listingFile(sourceDir, prefix).delete()
-        musicFile(prefix).delete()
-        groupsFile(prefix).delete()
         val subtree = listingSubtree(sourceDir, prefix)
         if (subtree.isDirectory) subtree.deleteRecursively()
     }
@@ -521,51 +498,4 @@ private data class FolderIndexEntryFile(
             )
         }
     }
-}
-
-@Serializable
-internal data class IndexedMusic(
-    val size: Long,
-    val modified: Long,
-    val tags: com.hippo.ehviewer.ui.music.MusicTags,
-    val entries: List<com.hippo.ehviewer.ui.music.PlaylistEntry>? = null,
-    val charset: Int? = null,
-)
-
-@Serializable
-internal data class MusicStamp(val name: String, val size: Long, val modified: Long)
-
-@Serializable
-internal data class IndexedGroups(val files: List<MusicStamp>, val groups: List<List<Int>>) {
-    // Playback can receive the same directory in server or natural filename order.
-    // Preserve the saved disc/track order while translating indices to this listing.
-    fun groupsFor(current: List<MusicStamp>, allowReorder: Boolean): List<List<Int>>? {
-        if (files == current) return groups.takeIf { matches(current) }
-        if (!allowReorder || files.size != current.size || !matches(files)) return null
-        val indices = current.withIndex().associate { it.value to it.index }
-        if (indices.size != current.size) return null
-        val remap = files.map { indices[it] ?: return null }
-        return groups.map { group -> group.map(remap::get) }
-    }
-
-    fun matches(current: List<MusicStamp>): Boolean {
-        if (files != current) return false
-        val seen = BooleanArray(files.size)
-        for (group in groups) {
-            if (group.isEmpty()) return false
-            for (index in group) {
-                if (index !in seen.indices || seen[index]) return false
-                seen[index] = true
-            }
-        }
-        return seen.all { it }
-    }
-}
-
-internal fun MutableMap<String, IndexedMusic>.retainCurrentMusic(entries: List<BrowseEntryRemote>): Boolean {
-    val valid = entries.asSequence().filterIsInstance<BrowseEntryRemote.RegularFile>().mapNotNull { file ->
-        val saved = get(file.name) ?: return@mapNotNull null
-        file.name.takeIf { saved.size == file.size && saved.modified == file.lastModifiedMs }
-    }.toSet()
-    return keys.retainAll(valid)
 }

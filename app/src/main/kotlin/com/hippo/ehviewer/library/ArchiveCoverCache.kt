@@ -28,8 +28,6 @@ import com.hippo.ehviewer.jni.releaseByteBuffer
 import com.hippo.ehviewer.jni.solidCurrentExtension
 import com.hippo.ehviewer.jni.solidExtractCurrentToFd
 import com.hippo.ehviewer.jni.solidNextPlayable
-import com.hippo.ehviewer.library.document.MobiText
-import com.hippo.ehviewer.util.ArchivePasswordStore
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -669,18 +667,7 @@ object ArchiveCoverCache {
      * Try remembered archive password and (when enabled) the encrypted password book to
      * unlock an encrypted archive for thumbnail extraction. Never prompts the user.
      */
-    private suspend fun tryUnlockArchiveForCover(archiveKey: String): Boolean {
-        val remembered = ArchivePasswordStore.getForArchive(archiveKey)
-        if (remembered != null && providePassword(remembered)) return true
-        if (Settings.archiveUsePasswordBook.value) {
-            val book = ArchivePasswordStore.getPasswordBook()
-            for (pw in book) {
-                currentCoroutineContext().ensureActive()
-                if (pw != remembered && providePassword(pw)) return true
-            }
-        }
-        return false
-    }
+    private suspend fun tryUnlockArchiveForCover(archiveKey: String): Boolean = false
 
     /** Load [ArchiveStreamPageCache] seek table and bind for page-0 extract. */
     private fun tryOpenCoverFromSeekIndex(
@@ -811,40 +798,7 @@ object ArchiveCoverCache {
     private suspend fun ensureMobiCover(
         cacheKey: String,
         openSource: suspend () -> ArchiveByteSource,
-    ): CoverEnsureResult {
-        val dest = thumbPathFor(cacheKey, 0L, 0L)
-        existingCover(dest)?.let { return CoverEnsureResult.Hit(it) }
-        return withCoverExtractSlot {
-            existingCover(dest)?.let { return@withCoverExtractSlot CoverEnsureResult.Hit(it) }
-            try {
-                openSource().use { source ->
-                    ArchiveAccess.registerAbortAction {
-                        runCatching { source.close() }
-                    }.use {
-                        val page = MobiText.coverPage(source) ?: return@use CoverEnsureResult.Skip
-                        if (page.length <= 0 || page.length > MAX_MOBI_COVER_BYTES) {
-                            return@use CoverEnsureResult.Skip
-                        }
-                        val bytes = ByteArray(page.length)
-                        var got = 0
-                        while (got < page.length) {
-                            val n = source.readAt(page.offset + got, bytes, got, page.length - got)
-                            if (n <= 0) return@use CoverEnsureResult.Skip
-                            got += n
-                        }
-                        val ext = page.ext ?: MobiText.imageExt(bytes) ?: return@use CoverEnsureResult.Skip
-                        val thumb = writeCoverFromPageBytes(cacheKey, bytes, ext)
-                        if (thumb != null) CoverEnsureResult.Hit(thumb) else CoverEnsureResult.Skip
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                logcat("ArchiveCover", e)
-                CoverEnsureResult.Skip
-            }
-        }
-    }
+    ): CoverEnsureResult = CoverEnsureResult.Skip
 
     /**
      * Network/local-stream document cover (PDF via [PdfCoverRenderer], EPUB via image extract).
@@ -853,112 +807,9 @@ object ArchiveCoverCache {
     suspend fun ensureDocumentStreamCover(
         cacheKey: String,
         openSource: suspend () -> ArchiveByteSource,
-    ): CoverEnsureResult = withIOContext {
-        val dest = thumbPathFor(cacheKey, 0L, 0L)
-        existingCover(dest)?.let { return@withIOContext CoverEnsureResult.Hit(it) }
-        coverFromDocumentExtractCache(cacheKey)?.let { return@withIOContext CoverEnsureResult.Hit(it) }
-        withCoverExtractSlot {
-            existingCover(dest)?.let { return@withCoverExtractSlot CoverEnsureResult.Hit(it) }
-            coverFromDocumentExtractCache(cacheKey)?.let { return@withCoverExtractSlot CoverEnsureResult.Hit(it) }
-            if (isPdfCacheKey(cacheKey)) {
-                return@withCoverExtractSlot PdfCoverRenderer.renderStreamCover(
-                    cacheKey = cacheKey,
-                    openSource = openSource,
-                    dest = dest,
-                    maxEdge = THUMB_EDGE,
-                    quality = THUMB_WEBP_QUALITY,
-                    onDecoded = { w, h -> noteCoverDecoded(cacheKey, w, h) },
-                ).also { if (it is CoverEnsureResult.Hit) onPdfCoverWritten(it.path) }
-            }
-            try {
-                openSource().use { source ->
-                    ArchiveAccess.registerAbortAction {
-                        runCatching { source.close() }
-                    }.use {
-                        val size = runCatching { source.size }.getOrDefault(0L)
-                        val engine = openEpubCoverEngine(source, size)
-                            ?: return@use CoverEnsureResult.Skip
-                        // Opened and no image pages: drop the photo tag. Document mode
-                        // still keeps PDF/EPUB by filename. A failed open stays Skip.
-                        if (engine.pageCount <= 0) return@use CoverEnsureResult.NoImages
-                        // Extract page 0 only (coverOnly engine). Do **not** saveIndex:
-                        // a 1-member incomplete index is treated as a full page list by
-                        // openFromIndex and makes multi-page EPUBs open as 1 page.
-                        val thumb = extractDocumentCover(cacheKey, engine)
-                        if (thumb != null) CoverEnsureResult.Hit(thumb) else CoverEnsureResult.Skip
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                logcat("ArchiveCover", e)
-                CoverEnsureResult.Skip
-            }
-        }
-    }
+    ): CoverEnsureResult = CoverEnsureResult.Skip
 
-    private suspend fun ensureLocalDocumentCover(archivePath: Path, key: String): CoverEnsureResult {
-        val dest = thumbPathFor(key, 0L, 0L)
-        existingCover(dest)?.let { return CoverEnsureResult.Hit(it) }
-        coverFromDocumentExtractCache(key)?.let { return CoverEnsureResult.Hit(it) }
-        return withCoverExtractSlot {
-            existingCover(dest)?.let { return@withCoverExtractSlot CoverEnsureResult.Hit(it) }
-            coverFromDocumentExtractCache(key)?.let { return@withCoverExtractSlot CoverEnsureResult.Hit(it) }
-            if (isPdfFileName(archivePath.name) || isPdfCacheKey(key)) {
-                return@withCoverExtractSlot PdfCoverRenderer.renderLocalCover(
-                    archivePath = archivePath,
-                    cacheKey = key,
-                    dest = dest,
-                    maxEdge = THUMB_EDGE,
-                    quality = THUMB_WEBP_QUALITY,
-                    onDecoded = { w, h -> noteCoverDecoded(key, w, h) },
-                ).also { if (it is CoverEnsureResult.Hit) onPdfCoverWritten(it.path) }
-            }
-            try {
-                archivePath.openFileDescriptor("r").use { pfd ->
-                    PfdArchiveByteSource(pfd, ownsPfd = false).use { source ->
-                        val engine = openEpubCoverEngine(source, pfd.statSize)
-                            ?: return@withCoverExtractSlot CoverEnsureResult.Skip
-                        // Opened and no image pages: drop the photo tag. Document mode
-                        // still keeps PDF/EPUB by filename. A failed open stays Skip.
-                        if (engine.pageCount <= 0) return@withCoverExtractSlot CoverEnsureResult.NoImages
-                        // Extract page 0 only; never persist coverOnly as document index
-                        // (would pin multi-page docs to 1 page via openFromIndex).
-                        val thumb = extractDocumentCover(key, engine)
-                        if (thumb != null) CoverEnsureResult.Hit(thumb) else CoverEnsureResult.Skip
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                logcat("ArchiveCover", e)
-                CoverEnsureResult.Skip
-            }
-        }
-    }
-
-    private fun isPdfCacheKey(cacheKey: String): Boolean {
-        val base = cacheKey.substringAfterLast('/').substringAfterLast('\\').substringAfterLast(':')
-        return isPdfFileName(base) || cacheKey.endsWith(".pdf", ignoreCase = true)
-    }
-
-    private fun onPdfCoverWritten(path: Path) {
-        markPresent(path)
-        OriginDiskCache.scheduleTrim()
-    }
-
-    private suspend fun extractDocumentCover(
-        cacheKey: String,
-        engine: com.hippo.ehviewer.library.document.DocumentImageEngine,
-    ): Path? {
-        val page = engine.extractToCache(cacheKey, 0) ?: return null
-        return writeCoverFromExtractedPage(cacheKey, page)
-    }
-
-    private fun openEpubCoverEngine(
-        source: ArchiveByteSource,
-        size: Long,
-    ): com.hippo.ehviewer.library.document.DocumentImageEngine? = com.hippo.ehviewer.library.document.EpubEngine.open(source, size, coverOnly = true)
+    private suspend fun ensureLocalDocumentCover(archivePath: Path, key: String): CoverEnsureResult = CoverEnsureResult.Skip
 
     /**
      * Lazy browse thumb for network solid archives (RAR/CBR/7z):
