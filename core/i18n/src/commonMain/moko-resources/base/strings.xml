@@ -704,7 +704,7 @@
     <string name="settings_read_volume_keys">Sử dụng phím âm lượng</string>
     <string name="settings_read_volume_keys_off">Tắt</string>
     <string name="settings_read_volume_keys_turn_pages">Lật trang</string>
-    <string name="settings_read_volume_keys_change_galleries">Thay đổi thư viện</string>
+    <string name="settings_read_volume_keys_change_galleries">Chuyển thư mục</string>
     <string name="settings_read_reverse_volume">Phím âm lượng đảo ngược</string>
     <string name="settings_block_extraneous_ads">[Thử nghiệm] Chặn quảng cáo không liên quan</string>
     <string name="settings_ads_placeholder">[Tùy chọn] Chọn phần giữ chỗ để thay thế quảng cáo</string>
@@ -1072,7 +1072,7 @@
     <string name="pref_comic_ebook_direct_image_summary">Trích xuất truyện tranh MOBI và AZW3 dưới dạng tệp hình ảnh.</string>
     <string name="pref_reader_hide_top_bar">Ẩn thanh trên cùng</string>
     <string name="pref_show_reader_seekbar">Hiển thị thanh trượt chuyển trang</string>
-    <string name="pref_double_tap_to_zoom">Nhấn đúp để thu phóng (tắt: thư viện trước/tiếp theo)</string>
+    <string name="pref_double_tap_to_zoom">Nhấn đúp để thu phóng (tắt: thư mục trước/tiếp theo)</string>
     <string name="pref_auto_rotate_to_fit">Tự động xoay để vừa với màn hình</string>
     <string name="pref_auto_rotate_to_fit_summary">Xoay trang sao cho cạnh dài khớp với màn hình</string>
     <string name="pref_auto_rotate_clockwise">Tự động xoay theo chiều kim đồng hồ (tắt: ngược chiều kim đồng hồ)</string>
@@ -1102,7 +1102,7 @@
     <string name="pref_reader_original_size">Luôn tải kích thước ảnh gốc</string>
     <string name="pref_reader_original_size_summary">Giải mã độ phân giải gốc (tốn thêm RAM). Tắt: thu nhỏ vừa màn hình. Hoặc dùng tùy chọn Xem ảnh gốc một lần trong menu trang.</string>
     <string name="pref_reader_hardware_bitmap">Giải mã bitmap phần cứng</string>
-    <string name="pref_reader_hardware_bitmap_summary">Vô hiệu hóa việc cắt viền và phát hiện quảng cáo QR để tránh sao chép phần mềm.</string>
+    <string name="pref_reader_hardware_bitmap_summary">Giải mã trực tiếp trên GPU giúp hiển thị mượt và ít tốn RAM hơn.</string>
     <string name="pref_reader_hi_res_optimize">Tối ưu hóa hiển thị độ phân giải cao</string>
     <string name="pref_reader_hi_res_optimize_summary">Giải mã ảnh lớn ở 4096 px. Phóng to tải kích thước ban đầu.</string>
     <string name="pref_reader_comic_rendering">Chế độ kết xuất truyện tranh</string>
@@ -1117,7 +1117,7 @@
     <string name="pref_reader_oppo_proxdr_summary">Đính kèm bản đồ Gain của OnePlus/OPPO/realme ProXDR sau khi giải mã HEIC (cùng đường dẫn Gainmap trên nền tảng với Ultra HDR; không mã hóa lại). Yêu cầu Android 14+. Thực nghiệm.</string>
     <string name="pref_reader_advanced_color">Màu nâng cao (WCG / độ sâu bit cao)</string>
     <string name="pref_reader_advanced_color_summary">Trên màn hình gam màu rộng, hãy bật chế độ màu rộng cửa sổ và ưu tiên các ảnh bitmap có độ chính xác cao hơn. Sử dụng nhiều GPU và bộ nhớ hơn. Chế độ HDR vẫn được ưu tiên cho các trang HDR.</string>
-    <string name="pref_reader_camera_raw">Hình ảnh thô</string>
+    <string name="pref_reader_camera_raw">Ảnh RAW (máy ảnh)</string>
     <string name="pref_reader_camera_raw_summary">Giải mã dữ liệu cảm biến. Tắt sử dụng bản xem trước được nhúng, sau đó là giải mã 8 bit.</string>
     <string name="pref_reader_raw_exposure">Phơi sáng</string>
     <string name="pref_reader_raw_exposure_summary">Độ sáng bổ sung cho ảnh RAW.</string>
@@ -1339,7 +1339,7 @@
     <string name="pref_reading_mode_quick_switch">Chuyển đổi nhanh</string>
     <string name="quick_switch_menu">Menu</string>
     <string name="quick_switch_last_use">Lần sử dụng cuối cùng</string>
-    <string name="pref_reader_gallery_sorting">Sắp xếp thư viện</string>
+    <string name="pref_reader_gallery_sorting">Sắp xếp thư mục</string>
     <string name="pref_reader_gallery_sort_folder_listing">Danh sách thư mục</string>
     <string name="pref_two_finger_double_tap">Nhấn đúp bằng hai ngón tay</string>
     <string name="pref_keep_screen_on_off">Tắt</string>

@@ -4,8 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,9 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.ehviewer.core.ui.component.Slider
+import androidx.compose.ui.util.fastRoundToInt
 import com.ehviewer.core.ui.component.defaultMaxTickCount
 import com.ehviewer.core.ui.util.HapticFeedbackType
 import com.ehviewer.core.ui.util.LocalWindowSizeClass
@@ -37,10 +43,15 @@ fun ChapterNavigator(
     val windowSizeClass = LocalWindowSizeClass.current
     val horizontalPadding = if (windowSizeClass.isExpanded) 24.dp else 16.dp
     Row(
-        modifier = Modifier.padding(horizontal = horizontalPadding).clip(CircleShape).background(containerColor).padding(horizontal = 16.dp),
+        modifier = Modifier
+            .padding(horizontal = horizontalPadding)
+            .height(38.dp)
+            .clip(CircleShape)
+            .background(containerColor)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = "$currentPage")
+        Text(text = "$currentPage", style = MaterialTheme.typography.labelMedium)
         val steps = (totalPages - 2).coerceAtLeast(0)
         val maxTickCount = defaultMaxTickCount()
         // A step per page on a long book makes the Material slider snap and stick.
@@ -55,15 +66,33 @@ fun ChapterNavigator(
                 }
             }
         }
+        val colors = SliderDefaults.colors()
         Slider(
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            value = currentPage,
-            valueRange = 1..totalPages,
+            value = currentPage.toFloat(),
+            valueRange = 1f..totalPages.toFloat(),
             steps = sliderSteps,
-            onValueChange = onSliderValueChange,
-            maxTickCount = maxTickCount,
+            onValueChange = { onSliderValueChange(it.fastRoundToInt()) },
+            colors = colors,
             interactionSource = interactionSource,
+            thumb = {
+                SliderDefaults.Thumb(
+                    interactionSource = interactionSource,
+                    colors = colors,
+                    thumbSize = DpSize(4.dp, 20.dp),
+                )
+            },
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    modifier = Modifier.height(6.dp),
+                    trackCornerSize = Dp.Unspecified,
+                    colors = colors,
+                    thumbTrackGapSize = 4.dp,
+                    drawTick = { _, _ -> },
+                )
+            },
         )
-        Text(text = "$totalPages")
+        Text(text = "$totalPages", style = MaterialTheme.typography.labelMedium)
     }
 }

@@ -59,12 +59,6 @@ fun ReaderGeneralSetting(
         values = ReaderToneMapper.entries.indices.toList(),
         field = toneMapper,
     )
-    if (isDocument) {
-        SwitchChoice(
-            title = stringResource(id = R.string.pref_ebook_show_pictures),
-            field = Settings.ebookShowPictures.asMutableState(),
-        )
-    }
     SwitchChoice(
         title = stringResource(id = R.string.pref_reader_hdr_display),
         field = hdrDisplay,
@@ -139,14 +133,6 @@ fun ReaderGeneralSetting(
         summary = stringResource(id = R.string.pref_reader_hi_res_optimize_summary),
         field = hiResOptimize,
     )
-    val comicRendering = Settings.readerComicRendering.asMutableState()
-    AnimatedVisibility(visible = hiResOptimize.value) {
-        SwitchChoice(
-            title = stringResource(id = R.string.pref_reader_comic_rendering),
-            summary = stringResource(id = R.string.pref_reader_comic_rendering_summary),
-            field = comicRendering,
-        )
-    }
     AnimatedVisibility(visible = !hiResOptimize.value) {
         SpinnerChoice(
             title = stringResource(id = R.string.pref_decode_size),
@@ -162,33 +148,16 @@ fun ReaderGeneralSetting(
         )
     }
     val softwareDownscale = Settings.readerHiResSoftwareDownscale.asMutableState()
-    AnimatedVisibility(visible = hiResOptimize.value && !comicRendering.value) {
+    AnimatedVisibility(visible = hiResOptimize.value) {
         SwitchChoice(
             title = stringResource(id = R.string.pref_reader_hi_res_software_downscale),
             summary = stringResource(id = R.string.pref_reader_hi_res_software_downscale_summary),
             field = softwareDownscale,
         )
     }
-    AnimatedVisibility(visible = comicRendering.value || !hiResOptimize.value || softwareDownscale.value) {
+    AnimatedVisibility(visible = !hiResOptimize.value || softwareDownscale.value) {
         DecodeScalerChoice()
     }
-    if (showDirectImage) {
-        SwitchChoice(
-            title = stringResource(id = R.string.pref_pdf_direct_image),
-            summary = stringResource(id = R.string.pref_pdf_direct_image_summary),
-            field = Settings.pdfDirectImage.asMutableState(),
-        )
-        SwitchChoice(
-            title = stringResource(id = R.string.pref_comic_ebook_direct_image),
-            summary = stringResource(id = R.string.pref_comic_ebook_direct_image_summary),
-            field = Settings.comicEbookDirectImage.asMutableState(),
-        )
-    }
-    SwitchChoice(
-        title = stringResource(id = R.string.pref_vector_compose_ahead),
-        summary = stringResource(id = R.string.pref_vector_compose_ahead_summary),
-        field = Settings.vectorComposeAhead.asMutableState(),
-    )
     SwitchChoice(
         title = stringResource(id = R.string.pref_reader_photo_grid),
         field = Settings.readerPhotoGrid.asMutableState(),
