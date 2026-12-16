@@ -1633,24 +1633,14 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
         }
     }
 
-    /** Primary action: Media3 when [Settings.useMedia3Player] is on (unless skipped as unsupported), else external. */
+    /** Primary action: always open in Media3. */
     fun openVideoPrimary(fileName: String) {
-        val inApp = remoteFolderVideoUsesMedia3(
-            media3 = Settings.useMedia3Player.value,
-            longPress = false,
-            skipUnsupported = shouldSkipMedia3UnsupportedVideo(fileName),
-        )
-        if (inApp) playVideo(fileName) else openExternalFile(fileName)
+        playVideo(fileName)
     }
 
-    /** Long-press: opposite of [openVideoPrimary]. */
+    /** Long-press: open in external app. */
     fun openVideoSecondary(fileName: String) {
-        val inApp = remoteFolderVideoUsesMedia3(
-            media3 = Settings.useMedia3Player.value,
-            longPress = true,
-            skipUnsupported = shouldSkipMedia3UnsupportedVideo(fileName),
-        )
-        if (inApp) playVideo(fileName) else openExternalFile(fileName)
+        openExternalFile(fileName)
     }
 
     fun openArchive(entry: BrowseEntryRemote.ArchiveGallery, skipPdfPrimary: Boolean = false) {

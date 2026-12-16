@@ -334,8 +334,8 @@ fun BrowseItemOverflowButton(
                         onClick = { run(actions.onPlay) },
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.browse_external_player)) },
-                        onClick = { run(actions.onExternalPlayer) },
+                        text = { Text(stringResource(R.string.open_in_other_app)) },
+                        onClick = { run(actions.onOpenWith ?: actions.onExternalPlayer) },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.browse_copy_url)) },

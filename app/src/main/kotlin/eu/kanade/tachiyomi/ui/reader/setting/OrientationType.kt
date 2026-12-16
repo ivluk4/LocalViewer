@@ -30,6 +30,12 @@ enum class OrientationType(
     override fun icon(): ImageVector = rawIcon
 
     companion object {
-        fun fromPreference(preference: Int): OrientationType = entries.find { it.prefValue == preference } ?: DEFAULT
+        val supportedModes = listOf(DEFAULT, PORTRAIT, LANDSCAPE)
+
+        fun fromPreference(preference: Int): OrientationType = when (preference) {
+            PORTRAIT.prefValue, LOCKED_PORTRAIT.prefValue, REVERSE_PORTRAIT.prefValue -> PORTRAIT
+            LANDSCAPE.prefValue, LOCKED_LANDSCAPE.prefValue -> LANDSCAPE
+            else -> DEFAULT
+        }
     }
 }

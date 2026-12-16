@@ -169,7 +169,6 @@ object Settings : DataStorePreferences(null) {
      * When false: tap → external; long-press → Media3.
      * Settings → General.
      */
-    val useMedia3Player = boolPref("use_media3_player", true)
     val media3SkipUnsupportedFormats = boolPref("media3_skip_unsupported_formats", true)
 
     const val MEDIA3_FRAME_GRAB_OFF = 0
@@ -177,18 +176,6 @@ object Settings : DataStorePreferences(null) {
     const val MEDIA3_FRAME_GRAB_HIDDEN_LONG_PRESS = 2
     const val MEDIA3_FRAME_GRAB_HIDDEN_OFF = 3
     val media3FrameGrab = intPref("media3_frame_grab", MEDIA3_FRAME_GRAB_ON)
-
-    /**
-     * Shown when [useMedia3Player] is off. On: a video opened from the library
-     * all-videos list or a library video folder uses Media3.
-     */
-    val useMedia3PlayerForLibrary = boolPref("use_media3_player_for_library", true)
-
-    /**
-     * Shown when [useMedia3Player] is off. On: a video opened from local folder
-     * browsing (Browse → folder) uses Media3.
-     */
-    val useMedia3PlayerForLocalFiles = boolPref("use_media3_player_for_local_files", true)
 
     val media3SwapLevelGestures = boolPref("media3_swap_level_gestures", true)
 
@@ -206,12 +193,6 @@ object Settings : DataStorePreferences(null) {
      * settings when HTML-in-browser is off.
      */
     val openHtmlInIncognito = boolPref("open_html_in_incognito", true)
-
-    /**
-     * Preferred external video player as flattened [android.content.ComponentName]
-     * (`package/class`). Empty = system chooser. Settings → General.
-     */
-    val defaultVideoPlayerComponent = stringPref("default_video_player_component", "")
 
     /**
      * Tap PDF: 0 = image reader (default), 1 = built-in PDF reader, 2 = external app,
@@ -951,7 +932,7 @@ object Settings : DataStorePreferences(null) {
     val readerGrayscaleDithering = boolPref("reader_grayscale_dithering", false)
     val customBrightness = boolPref("pref_custom_brightness_key", false)
     val customBrightnessValue = intPref("custom_brightness_value", 0)
-    val readingMode = intPref("pref_default_reading_mode_key", ReadingModeType.WEBTOON.prefValue)
+    val readingMode = intPref("pref_default_reading_mode_key", ReadingModeType.LEFT_TO_RIGHT.prefValue)
     val readingModeQuickSwitch = intPref("reader_reading_mode_quick_switch", ReadingModeQuickSwitch.MENU.prefValue)
     internal val previousReadingMode = intPref("reader_previous_reading_mode", -1)
 
@@ -1411,8 +1392,8 @@ object Settings : DataStorePreferences(null) {
     val readWithVolumeKeysInverted = boolPref("reader_volume_keys_inverted", false)
     val grayScale = boolPref("pref_grayscale", false)
     val invertedColors = boolPref("pref_inverted_colors", false)
-    val readerWebtoonNav = intPref("reader_navigation_mode_webtoon", 0)
-    val readerPagerNav = intPref("reader_navigation_mode_pager", 0)
+    val readerWebtoonNav = intPref("reader_navigation_mode_webtoon", 5)
+    val readerPagerNav = intPref("reader_navigation_mode_pager", 4)
     val readerPagerNavInverted = intPref("reader_tapping_inverted_2", 0)
     val readerWebtoonNavInverted = intPref("reader_tapping_inverted_webtoon_2", 0)
     val webtoonSidePadding = intPref("webtoon_side_padding", 0)
@@ -1529,7 +1510,7 @@ object Settings : DataStorePreferences(null) {
 
     /** When on, long press toggles zoom on/off; when off, zooms only while held. */
     val pressHoldZoomToggle = boolPref("pref_press_hold_zoom_toggle", false)
-    val showNavigationOverlayNewUser = boolPref("reader_navigation_overlay_new_user", true)
+    val showNavigationOverlayNewUser = boolPref("reader_navigation_overlay_new_user", false)
     val showNavigationOverlayOnStart = boolPref("reader_navigation_overlay_on_start", false)
     val stripExtraneousAds = boolPref("strip_extraneous_ads", false)
 

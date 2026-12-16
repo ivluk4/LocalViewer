@@ -136,7 +136,7 @@ fun rememberPressHoldZoom(
     val prefValue by Settings.pressHoldZoom.collectAsState()
     val toggle by Settings.pressHoldZoomToggle.collectAsState()
     val longTapMenuEnabled by Settings.readerLongTapAction.collectAsState()
-    val factor = pressHoldZoomFactor(prefValue)
+    val factor = 0f
     val currentFactor by rememberUpdatedState(factor)
     val currentToggle by rememberUpdatedState(toggle)
     val controller = remember(zoomableState, scope) {

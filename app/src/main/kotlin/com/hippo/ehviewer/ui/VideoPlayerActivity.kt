@@ -851,9 +851,9 @@ class VideoPlayerActivity : AppCompatActivity() {
             AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
         val icon = if (cropped) {
-            androidx.media3.ui.R.drawable.exo_styled_controls_fullscreen_exit
+            R.drawable.ic_video_fullscreen_exit
         } else {
-            androidx.media3.ui.R.drawable.exo_styled_controls_fullscreen_enter
+            R.drawable.ic_video_fullscreen_enter
         }
         val description = getString(if (cropped) R.string.video_fit_to_screen else R.string.video_crop_to_fill)
         findViewById<ImageButton>(R.id.video_fit).apply {
@@ -924,7 +924,7 @@ class VideoPlayerActivity : AppCompatActivity() {
     private fun videoRepeatMode() = if (loopMode == VideoLoopMode.VIDEO) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 
     private fun adjacentPlaylistIndex(items: List<InternalVideoSource>, delta: Int): Int? {
-        val skipUnsupported = Settings.useMedia3Player.value && Settings.media3SkipUnsupportedFormats.value
+        val skipUnsupported = Settings.media3SkipUnsupportedFormats.value
         return loopMode.adjacentIndex(playlistIndex, items.size, delta) { index ->
             skipUnsupported && isMedia3UnsupportedVideoFileName(items[index].displayName)
         }

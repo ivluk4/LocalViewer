@@ -154,7 +154,7 @@
                     android:paddingHorizontal="@dimen/video_action_icon_padding"
                     android:paddingVertical="@dimen/video_action_icon_padding_vertical"
                     android:scaleType="centerInside"
-                    android:src="@drawable/exo_ic_speed"
+                    android:src="@drawable/ic_video_speed"
                     android:tint="@android:color/white" />
 
                 <ImageButton

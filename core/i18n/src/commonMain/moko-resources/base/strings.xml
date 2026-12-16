@@ -1076,7 +1076,7 @@
     <string name="pref_auto_rotate_to_fit">Tự động xoay để vừa với màn hình</string>
     <string name="pref_auto_rotate_to_fit_summary">Xoay trang sao cho cạnh dài khớp với màn hình</string>
     <string name="pref_auto_rotate_clockwise">Tự động xoay theo chiều kim đồng hồ (tắt: ngược chiều kim đồng hồ)</string>
-    <string name="pref_auto_rotate_mode">Tự động xoay để vừa màn hình</string>
+    <string name="pref_auto_rotate_mode">Tự động xoay ảnh</string>
     <string name="pref_auto_rotate_off">Tắt</string>
     <string name="pref_auto_rotate_cw">Theo chiều kim đồng hồ 90°</string>
     <string name="pref_auto_rotate_ccw">Ngược chiều kim đồng hồ 90°</string>

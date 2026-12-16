@@ -2239,20 +2239,13 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
      * Library video folder → library Media3 toggle. Other local folders → local-files
      * toggle. Main Media3 switch covers both. Long-press uses the other player.
      */
-    fun videoOpensInApp(fileName: String, longPress: Boolean): Boolean = remoteFolderVideoUsesMedia3(
-        media3 = Settings.useMedia3Player.value,
-        longPress = longPress,
-        skipUnsupported = shouldSkipMedia3UnsupportedVideo(fileName),
-    )
-
-    /** Primary action: in-app when [videoOpensInApp] is on, else external. */
     fun openVideoPrimary(path: okio.Path) {
-        if (videoOpensInApp(path.name, longPress = false)) playVideo(path) else openExternalFile(path)
+        playVideo(path)
     }
 
-    /** Long-press: opposite of [openVideoPrimary]. */
+    /** Long-press: open in external app. */
     fun openVideoSecondary(path: okio.Path) {
-        if (videoOpensInApp(path.name, longPress = true)) playVideo(path) else openExternalFile(path)
+        openExternalFile(path)
     }
 
     fun notSupportedAction() {

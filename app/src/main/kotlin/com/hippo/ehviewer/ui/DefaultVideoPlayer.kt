@@ -62,12 +62,7 @@ object DefaultVideoPlayer {
         return if (label != null) "$label · $flattened" else flattened
     }
 
-    fun preferredComponentOrNull(context: Context): ComponentName? {
-        val flat = Settings.defaultVideoPlayerComponent.value
-        if (flat.isBlank()) return null
-        val cn = ComponentName.unflattenFromString(flat) ?: return null
-        return cn.takeIf { canResolve(context, it) }
-    }
+    fun preferredComponentOrNull(context: Context): ComponentName? = null
 
     fun canResolve(context: Context, component: ComponentName): Boolean {
         val probe = videoViewIntent(

@@ -286,9 +286,9 @@ class SeekPlayerView @JvmOverloads constructor(
             current.currentTracks.isTypeSelected(C.TRACK_TYPE_TEXT)
         button.setImageResource(
             if (enabled) {
-                androidx.media3.ui.R.drawable.exo_styled_controls_subtitle_on
+                R.drawable.ic_video_subtitles_on
             } else {
-                androidx.media3.ui.R.drawable.exo_styled_controls_subtitle_off
+                R.drawable.ic_video_subtitles_off
             },
         )
         button.stateDescription = context.getString(
@@ -638,7 +638,7 @@ class SeekPlayerView @JvmOverloads constructor(
             if (active.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) active.setPlaybackSpeed(speed)
         }
         panel.findViewById<ImageView>(R.id.video_level_icon).apply {
-            setImageResource(androidx.media3.ui.R.drawable.exo_ic_speed)
+            setImageResource(R.drawable.ic_video_speed)
             contentDescription = context.getString(R.string.video_speed_reset)
             setOnClickListener { setSpeed(1f) }
         }

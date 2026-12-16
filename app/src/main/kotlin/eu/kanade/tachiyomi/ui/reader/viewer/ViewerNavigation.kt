@@ -34,12 +34,9 @@ abstract class ViewerNavigation {
 
     companion object {
         fun fromPreference(value: Int, isVertical: Boolean) = when (value) {
-            1 -> LNavigation
-            2 -> KindlishNavigation
-            3 -> EdgeNavigation
             4 -> RightAndLeftNavigation
             5 -> DisabledNavigation
-            else -> if (isVertical) LNavigation else RightAndLeftNavigation
+            else -> if (isVertical) DisabledNavigation else RightAndLeftNavigation
         }
     }
 }

@@ -33,7 +33,7 @@ fun remoteBrowseHistoryGids(
 fun rememberHistoryTimeByGid(): Map<Long, Long> = emptyMap()
 
 fun remoteFolderVideoUsesMedia3(
-    media3: Boolean = com.hippo.ehviewer.Settings.useMedia3Player.value,
+    media3: Boolean = true,
     longPress: Boolean = false,
     skipUnsupported: Boolean = false,
 ): Boolean = (if (longPress) !media3 else media3) && !skipUnsupported

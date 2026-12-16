@@ -48,17 +48,17 @@ enum class ReadingModeType(
             VERTICAL, WEBTOON, CONTINUOUS_VERTICAL -> true
         }
 
-        /**
-         * PDF and ebook readers use their default pager for image-only slideshow mode
-         * and fall back to webtoon for horizontal strip mode.
-         */
-        fun fromPdfPreference(preference: Int): ReadingModeType = when (val mode = fromPreference(preference)) {
-            DEFAULT, SLIDESHOW -> RIGHT_TO_LEFT
-            HORIZONTAL_STRIP -> WEBTOON
-            else -> mode
-        }
+        val supportedModes = listOf(LEFT_TO_RIGHT, WEBTOON)
 
-        fun fromPreference(preference: Int): ReadingModeType = entries.find { it.prefValue == preference } ?: DEFAULT
+        /**
+         * Only [LEFT_TO_RIGHT] and [WEBTOON] are exposed; legacy preferences map to them.
+         */
+        fun fromPdfPreference(preference: Int): ReadingModeType = fromPreference(preference)
+
+        fun fromPreference(preference: Int): ReadingModeType = when (preference) {
+            WEBTOON.prefValue, CONTINUOUS_VERTICAL.prefValue -> WEBTOON
+            else -> LEFT_TO_RIGHT
+        }
     }
 }
 
@@ -95,7 +95,7 @@ enum class ReadingModeQuickSwitch(
         val target = targetMode ?: return null
         return if (current == target) {
             validPrevious ?: if (target == ReadingModeType.WEBTOON) {
-                ReadingModeType.DEFAULT
+                ReadingModeType.LEFT_TO_RIGHT
             } else {
                 ReadingModeType.WEBTOON
             }
@@ -105,6 +105,9 @@ enum class ReadingModeQuickSwitch(
     }
 
     companion object {
-        fun fromPreference(preference: Int): ReadingModeQuickSwitch = entries.find { it.prefValue == preference } ?: MENU
+        val supportedOptions = listOf(MENU, LEFT_TO_RIGHT, WEBTOON)
+
+        fun fromPreference(preference: Int): ReadingModeQuickSwitch =
+            supportedOptions.find { it.prefValue == preference } ?: MENU
     }
 }

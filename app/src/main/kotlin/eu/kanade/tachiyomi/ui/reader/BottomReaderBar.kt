@@ -40,7 +40,6 @@ import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.collectAsState
 import eu.kanade.tachiyomi.ui.reader.setting.AutoRotateMode
 import eu.kanade.tachiyomi.ui.reader.setting.DecodeSizeType
-import eu.kanade.tachiyomi.ui.reader.setting.LandscapeCoverCycle
 import eu.kanade.tachiyomi.ui.reader.setting.PreferenceType
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingModeQuickSwitch
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingModeType
@@ -72,14 +71,14 @@ fun BottomReaderBar(
         ReadingModeQuickSwitch.fromPreference(it)
     }
     val previousPref by Settings.previousReadingMode.collectAsState()
-    val previousMode = ReadingModeType.entries.find {
+    val previousMode = ReadingModeType.supportedModes.find {
         it.prefValue == previousPref && it != rawReadingMode
     }
     val tapTarget = quickSwitch.resolveTapTarget(rawReadingMode, previousMode)
     val openMenuOnLongClick = quickSwitch != ReadingModeQuickSwitch.MENU
     DropdownIconButton(
         label = stringResource(R.string.viewer),
-        menuItems = ReadingModeType.entries,
+        menuItems = ReadingModeType.supportedModes,
         selectedItem = readingMode,
         onSelectedItemChange = { Settings.selectReadingMode(it.prefValue) },
         minMenuWidth = 192.dp,
@@ -147,41 +146,6 @@ fun BottomReaderBar(
             },
             imageVector = scaleFit.icon(),
             contentDescription = stringResource(scaleFit.stringRes),
-        )
-    }
-    // Dual pages: landscape only. Portrait keeps the preference but never shows two pages.
-    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE &&
-        readingMode != ReadingModeType.HORIZONTAL_STRIP
-    ) {
-        if (ReadingModeType.isWebtoon(readingMode)) {
-            val webtoonModePref = if (onClickContents != null) Settings.pdfWebtoonLandscapeMode else Settings.webtoonLandscapeMode
-            key(webtoonModePref) {
-                val webtoonMode by webtoonModePref.collectAsState()
-                ActionButton(
-                    onClick = { webtoonModePref.value = (webtoonMode + 1) % 3 },
-                    imageVector = TablerIcons.ViewColumn,
-                    contentDescription = stringResource(R.string.pref_dual_page_landscape),
-                )
-            }
-        } else {
-            val slideshowOverride = readingMode == ReadingModeType.SLIDESHOW && onClickContents == null
-            val dualPagePref = if (slideshowOverride) Settings.slideshowDualPages else Settings.dualPageLandscape
-            key(dualPagePref) {
-                val dualPage by dualPagePref.collectAsState()
-                ActionButton(
-                    onClick = { dualPagePref.value = !dualPage },
-                    imageVector = TablerIcons.ViewColumn,
-                    contentDescription = stringResource(R.string.pref_dual_page_landscape),
-                )
-            }
-        }
-    }
-    if (showLandscapeCover) {
-        val cover by Settings.landscapeCover.collectAsState { LandscapeCoverCycle.fromPreference(it) }
-        ActionButton(
-            onClick = { Settings.landscapeCover.value = LandscapeCoverCycle.next(cover.prefValue).prefValue },
-            imageVector = cover.icon(),
-            contentDescription = stringResource(R.string.pref_landscape_cover) + " " + stringResource(cover.stringRes),
         )
     }
     // 4. Photo grid (folder / ZIP / PDF) or decode size

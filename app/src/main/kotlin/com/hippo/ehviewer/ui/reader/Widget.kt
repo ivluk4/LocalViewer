@@ -45,8 +45,15 @@ fun SpinnerChoice(
         modifier = Modifier.fillMaxWidth().height(48.dp).clickable { dropdown = true }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = title, modifier = Modifier.weight(0.5f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(modifier = Modifier.weight(0.5f)) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(0.5f).padding(end = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.weight(0.5f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(text = data.firstNotNullOf { (k, v) -> k.takeIf { v == value } }, modifier = Modifier.weight(1f))
             Icon(
                 imageVector = TablerIcons.KeyboardArrowDown,
@@ -87,10 +94,18 @@ fun ToggleMenuChoice(
         modifier = Modifier.fillMaxWidth().height(48.dp).clickable { expanded = true }.padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(selectedValue, modifier = Modifier.weight(1f))
-        Box {
-            Icon(TablerIcons.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(24.dp))
+        Text(
+            text = title,
+            modifier = Modifier.weight(0.5f).padding(end = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.weight(0.5f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(selectedValue, modifier = Modifier.weight(1f))
+            Box {
+                Icon(TablerIcons.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(24.dp))
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { (label, field) ->
                     DropdownMenuItem(
@@ -110,6 +125,7 @@ fun ToggleMenuChoice(
             }
         }
     }
+}
 }
 
 @Composable

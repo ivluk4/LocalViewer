@@ -28,11 +28,9 @@ import com.ehviewer.core.util.launch
 import com.ehviewer.core.util.launchIO
 import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.asMutableState
-import com.hippo.ehviewer.ui.DefaultVideoPlayer
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.main.NavigationIcon
 import com.hippo.ehviewer.ui.screen.adaptiveTopAppBarColors
-import com.hippo.ehviewer.ui.tools.awaitSelectItem
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -130,63 +128,15 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                 title = stringResource(id = R.string.settings_network_folder_index_quick_scan),
                 state = Settings.networkFolderIndexQuickScan.asMutableState(),
             )
-            val context = LocalContext.current
-            val useMedia3Player = Settings.useMedia3Player.asMutableState()
+            Media3FrameGrabPreference()
             SwitchPreference(
-                title = stringResource(id = R.string.settings_use_media3_player),
-                state = useMedia3Player,
+                title = stringResource(id = R.string.settings_media3_skip_unsupported_formats),
+                state = Settings.media3SkipUnsupportedFormats.asMutableState(),
             )
-            AnimatedVisibility(visible = useMedia3Player.value) {
-                Column {
-                    Media3FrameGrabPreference()
-                    SwitchPreference(
-                        title = stringResource(id = R.string.settings_media3_skip_unsupported_formats),
-                        state = Settings.media3SkipUnsupportedFormats.asMutableState(),
-                    )
-                }
-            }
             SwitchPreference(
                 title = stringResource(id = R.string.settings_media3_swap_level_gestures),
                 state = Settings.media3SwapLevelGestures.asMutableState(),
             )
-            var defaultVideoPlayer by Settings.defaultVideoPlayerComponent.asMutableState()
-            val alwaysAsk = stringResource(id = R.string.settings_default_video_player_always_ask)
-            val noVideoApps = stringResource(id = R.string.settings_default_video_player_none)
-            Preference(
-                title = stringResource(id = R.string.settings_default_video_player),
-                summary = DefaultVideoPlayer.summary(context, defaultVideoPlayer, alwaysAsk),
-            ) {
-                launchIO {
-                    val candidates = DefaultVideoPlayer.listCandidates(context)
-                    if (candidates.isEmpty() && defaultVideoPlayer.isBlank()) {
-                        launchSnackbar(noVideoApps)
-                        return@launchIO
-                    }
-                    val labels = buildList {
-                        add(alwaysAsk)
-                        candidates.forEach { c ->
-                            add("${c.label}\n${c.flattened}")
-                        }
-                    }
-                    val selected = when {
-                        defaultVideoPlayer.isBlank() -> 0
-                        else -> {
-                            val i = candidates.indexOfFirst { it.flattened == defaultVideoPlayer }
-                            if (i >= 0) i + 1 else 0
-                        }
-                    }
-                    val index = awaitSelectItem(
-                        items = labels,
-                        title = R.string.settings_default_video_player,
-                        selected = selected,
-                    )
-                    defaultVideoPlayer = if (index <= 0) {
-                        ""
-                    } else {
-                        candidates[index - 1].flattened
-                    }
-                }
-            }
             SwitchPreference(
                 title = stringResource(id = R.string.settings_download_network_video_thumbs),
                 state = Settings.downloadNetworkVideoThumbs.asMutableState(),
