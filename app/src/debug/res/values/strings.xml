@@ -17,6 +17,6 @@
 
 <resources>
 
-    <string name="app_name" translatable="false">LocalViewer</string>
+    <string name="app_name" translatable="false">MediaDock</string>
 
 </resources>

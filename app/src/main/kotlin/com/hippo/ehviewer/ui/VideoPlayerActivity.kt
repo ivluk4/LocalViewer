@@ -22,6 +22,7 @@ import android.os.Process
 import android.provider.Settings as AndroidSettings
 import android.util.Log
 import android.util.Rational
+import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
@@ -82,6 +83,7 @@ import com.hippo.ehviewer.ui.player.VideoLevelControl
 import com.hippo.ehviewer.ui.player.VideoLoopMode
 import com.hippo.ehviewer.ui.player.applyVideoSubtitleDefault
 import com.hippo.ehviewer.ui.player.audioBoostFolder
+import com.hippo.ehviewer.ui.player.captureSurfaceViewBitmap
 import com.hippo.ehviewer.ui.player.isHiddenForFrameGrab
 import com.hippo.ehviewer.ui.player.restoreSiblingTrack
 import com.hippo.ehviewer.ui.player.restoreVideoTrack
@@ -736,7 +738,17 @@ class VideoPlayerActivity : AppCompatActivity() {
         updatePipParams()
         lifecycleScope.launch {
             try {
-                val path = saveVideoFrame(this@VideoPlayerActivity, item, name, positionMs, hdr, videoFormat = format) { message ->
+                val path = saveVideoFrame(
+                    this@VideoPlayerActivity,
+                    item,
+                    name,
+                    positionMs,
+                    hdr,
+                    videoFormat = format,
+                    fallbackCapture = {
+                        (playerView?.videoSurfaceView as? SurfaceView)?.let { captureSurfaceViewBitmap(it) }
+                    },
+                ) { message ->
                     showPlayerToast(getString(message))
                 }
                 if (path != null) {

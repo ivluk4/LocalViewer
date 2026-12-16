@@ -14,8 +14,12 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.util.Log
+import android.view.PixelCopy
+import android.view.SurfaceView
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
@@ -53,10 +57,13 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 private val frameQuality = StillExportQuality(1, .5f, 95, false)
 private const val FRAME_EXTRACT_CACHE_BLOCKS = 16
@@ -158,6 +165,7 @@ internal suspend fun saveVideoFrame(
     positionMs: Long,
     expectHdr: Boolean,
     videoFormat: Format? = null,
+    fallbackCapture: (suspend () -> Bitmap?)? = null,
     onPickerError: suspend (Int) -> Unit,
 ): String? {
     val uri = item.localConfiguration?.uri ?: return null
@@ -169,6 +177,7 @@ internal suspend fun saveVideoFrame(
     } else {
         null
     }
+    var fromFallback = false
     val directHdr: EncodedVideoFrame?
     val bitmapFrame = networkSource.use { source ->
         directHdr = if (expectHdr && StillExportTarget.JxlHlg.available) {
@@ -178,9 +187,24 @@ internal suspend fun saveVideoFrame(
         }
         when {
             directHdr != null -> null
-            expectHdr -> extractVideoFrame(context, item, source, positionMs, expectHdr = true)
-            else -> extractSdrFrameWithRetriever(context, uri, source, positionMs)
-                ?: extractVideoFrame(context, item, source, positionMs, expectHdr = false)
+            else -> try {
+                if (expectHdr) {
+                    extractVideoFrame(context, item, source, positionMs, expectHdr = true)
+                } else {
+                    extractSdrFrameWithRetriever(context, uri, source, positionMs)
+                        ?: extractVideoFrame(context, item, source, positionMs, expectHdr = false)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val fallback = fallbackCapture?.invoke()
+                if (fallback != null) {
+                    fromFallback = true
+                    CapturedVideoFrame(fallback, positionMs)
+                } else {
+                    throw e
+                }
+            }
         }
     }
     if (directHdr != null) {
@@ -198,8 +222,8 @@ internal suspend fun saveVideoFrame(
     }
     val frame = checkNotNull(bitmapFrame)
     try {
-        val hdr = Build.VERSION.SDK_INT >= 34 && frame.bitmap.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_HLG)
-        check(!expectHdr || hdr) { "HDR frame extraction returned SDR" }
+        val hdr = !fromFallback && Build.VERSION.SDK_INT >= 34 && frame.bitmap.colorSpace == ColorSpace.get(ColorSpace.Named.BT2020_HLG)
+        check(fromFallback || !expectHdr || hdr) { "HDR frame extraction returned SDR" }
         val target = if (hdr) StillExportTarget.JxlHlg else StillExportTarget.Jpeg
         check(target.available) { "Video frame export target is unavailable" }
         val filename = buildFrameFilename(name, frame.presentationTimeMs, target.fileExtension())
@@ -224,6 +248,35 @@ internal suspend fun saveVideoFrame(
         frame.bitmap.recycle()
     }
 }
+
+/** Fallback when hardware/extractor frame decode fails: copy the live rendered SurfaceView frame. */
+internal suspend fun captureSurfaceViewBitmap(surfaceView: SurfaceView): Bitmap? =
+    withContext(Dispatchers.Main) {
+        val width = surfaceView.width
+        val height = surfaceView.height
+        if (width <= 0 || height <= 0 || !surfaceView.holder.surface.isValid) return@withContext null
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val copied = suspendCancellableCoroutine { cont ->
+            try {
+                PixelCopy.request(
+                    surfaceView,
+                    bitmap,
+                    { result ->
+                        if (cont.isActive) cont.resume(result == PixelCopy.SUCCESS)
+                    },
+                    Handler(Looper.getMainLooper()),
+                )
+            } catch (_: Throwable) {
+                if (cont.isActive) cont.resume(false)
+            }
+        }
+        if (copied) {
+            bitmap
+        } else {
+            bitmap.recycle()
+            null
+        }
+    }
 
 private fun buildFrameFilename(name: String, presentationTimeMs: Long, extension: String): String {
     val stem = FileUtils.getNameFromFilename(name)?.takeIf { it.isNotBlank() } ?: "video"
