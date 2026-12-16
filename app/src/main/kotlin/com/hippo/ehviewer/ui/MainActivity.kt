@@ -32,6 +32,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,6 +40,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -52,14 +57,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -68,6 +74,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.rememberDrawerState
@@ -90,9 +97,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -719,7 +730,10 @@ class MainActivity : AppCompatActivity() {
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         snackbarHost = {
                             Column(
-                                modifier = Modifier.onGloballyPositioned {
+                                modifier = Modifier
+                                    .navigationBarsPadding()
+                                    .padding(bottom = if (showMainNav && !useRail) 72.dp else 0.dp)
+                                    .onGloballyPositioned {
                                     with(density) {
                                         snackbarFabPadding = it.size.height.toDp()
                                     }
@@ -762,38 +776,9 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         },
-                        bottomBar = {
-                            AnimatedVisibility(
-                                visible = showMainNav && !useRail,
-                                enter = slideInVertically { it } + fadeIn(),
-                                // exit = slideOutVertically { it } + fadeOut(),
-                            ) {
-                                NavigationBar {
-                                    mainNavItems.forEach { item ->
-                                        val selected = selectedTab == item.direction
-                                        NavigationBarItem(
-                                            selected = selected,
-                                            colors = NavigationBarItemDefaults.colors(
-                                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            ),
-                                            onClick = { onMainNavClick(item) },
-                                            icon = {
-                                                MainNavDestinationIcon(
-                                                    item = item,
-                                                    selected = selected,
-                                                )
-                                            },
-                                            label = {
-                                                Text(text = stringResource(id = item.labelRes))
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                    ) { paddingValues ->
-                        Row(Modifier.fillMaxSize()) {
+                    ) { _ ->
+                        Box(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxSize()) {
                             AnimatedVisibility(
                                 visible = showMainNav && useRail,
                                 enter = slideInHorizontally { -it } + fadeIn(),
@@ -838,10 +823,7 @@ class MainActivity : AppCompatActivity() {
                             }
                             MutableSideSheet(
                                 drawerState = sideSheetState,
-                                // Only bottom padding for NavigationBar height (not status bar / rail)
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(bottom = paddingValues.calculateBottomPadding()),
+                                modifier = Modifier.weight(1f),
                                 enabled = drawerEnabled,
                             ) {
                                 Box(Modifier.fillMaxSize()) {
@@ -854,6 +836,79 @@ class MainActivity : AppCompatActivity() {
                                                 defaultTransitions = rememberEhNavAnim(),
                                                 navController = navController,
                                             )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                            AnimatedVisibility(
+                                visible = showMainNav && !useRail,
+                                enter = slideInVertically { it } + fadeIn(),
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                            ) {
+                                val glassBase = MaterialTheme.colorScheme.surfaceContainerHigh
+                                val glassBrush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        glassBase.copy(alpha = 0.72f),
+                                        glassBase.copy(alpha = 0.84f),
+                                    ),
+                                )
+                                val borderBrush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.34f),
+                                        Color.White.copy(alpha = 0.10f),
+                                    ),
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color.Transparent,
+                                    shadowElevation = 10.dp,
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(glassBrush)
+                                            .border(0.8.dp, borderBrush, CircleShape)
+                                            .padding(horizontal = 5.dp, vertical = 5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        mainNavItems.forEach { item ->
+                                            val selected = selectedTab == item.direction
+                                            val pillColor by animateColorAsState(
+                                                targetValue = if (selected) {
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)
+                                                } else {
+                                                    Color.Transparent
+                                                },
+                                                label = "navGlassPill",
+                                            )
+                                            val iconColor by animateColorAsState(
+                                                targetValue = if (selected) {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                                                },
+                                                label = "navGlassIcon",
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(pillColor)
+                                                    .clickable { onMainNavClick(item) }
+                                                    .padding(horizontal = 22.dp, vertical = 10.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                CompositionLocalProvider(LocalContentColor provides iconColor) {
+                                                    MainNavDestinationIcon(
+                                                        item = item,
+                                                        selected = selected,
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
