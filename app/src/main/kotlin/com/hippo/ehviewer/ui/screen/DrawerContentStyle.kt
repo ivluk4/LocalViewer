@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -78,18 +79,22 @@ fun FolderSelectNavIcon(selecting: Boolean) {
         Icon(
             TablerIcons.ArrowBack,
             contentDescription = null,
-            modifier = Modifier.graphicsLayer {
-                alpha = 1f - closeAlpha
-                rotationZ = rotation
-            },
+            modifier = Modifier
+                .size(BROWSE_TOP_BAR_ACTION_ICON_SIZE)
+                .graphicsLayer {
+                    alpha = 1f - closeAlpha
+                    rotationZ = rotation
+                },
         )
         Icon(
             TablerIcons.Close,
             contentDescription = null,
-            modifier = Modifier.graphicsLayer {
-                alpha = closeAlpha
-                rotationZ = rotation - 90f
-            },
+            modifier = Modifier
+                .size(BROWSE_TOP_BAR_ACTION_ICON_SIZE)
+                .graphicsLayer {
+                    alpha = closeAlpha
+                    rotationZ = rotation - 90f
+                },
         )
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
@@ -126,8 +127,6 @@ import com.hippo.ehviewer.library.selectCachedFolderListing
 import com.hippo.ehviewer.library.stableGalleryId
 import com.hippo.ehviewer.library.toRemoteBrowseSections
 import com.hippo.ehviewer.library.withManualHidden
-import com.hippo.ehviewer.shortcuts.FolderHomeShortcut
-import com.hippo.ehviewer.shortcuts.FolderShortcutTarget
 import com.hippo.ehviewer.ui.DrawerHandle
 import com.hippo.ehviewer.ui.LocalShowNavShortcutFab
 import com.hippo.ehviewer.ui.OpenFileExternally
@@ -320,10 +319,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
     // Scroll down hides the top bar; scroll up brings it back (enterAlways).
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val scrollToTop = remember(scrollBehavior.state) { BrowseScrollToTop(scrollBehavior.state) }
-    // FAB tracks the same enterAlways state (hide when bar collapses, show when it reappears).
-    val showScrollFab by remember {
-        derivedStateOf { scrollBehavior.state.collapsedFraction < 0.5f }
-    }
 
     val relativeDir = relativeDirForMode
     val folderSelect = remember { FolderSelectState() }
@@ -1882,16 +1877,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
         }
     }
 
-    fun webDavShortcut(child: String, isDirectory: Boolean, label: String): FolderShortcutTarget? {
-        val id = source?.id ?: return null
-        return FolderShortcutTarget(
-            kind = FolderHomeShortcut.KIND_WEBDAV,
-            ownerId = id,
-            path = FolderHomeShortcut.folderPath(relativeDir, child, isDirectory),
-            label = label.substringAfterLast('/').ifBlank { label },
-        )
-    }
-
     fun webDavKey(id: String): String = "dav:$sourceId:$relativeDir|$id"
 
     fun remoteSelectId(entry: BrowseEntryRemote): String = when (entry) {
@@ -2157,7 +2142,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
         },
         onOpenInNewTab = { openRemoteFolderInNewTab(name) },
         onSaveToPaths = { saveRemoteFolderToPaths(name) },
-        shortcut = webDavShortcut(name, true, name),
         onUnsupported = { notSupportedAction() },
         recordOpen = { recordDirectoryOpened(name, coverFileName) },
     ).selectable(
@@ -2194,7 +2178,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
         },
         onOpenInNewTab = { openRemoteFolderInNewTab(entry.relativeName) },
         onSaveToPaths = { saveRemoteFolderToPaths(entry.relativeName) },
-        shortcut = webDavShortcut(entry.relativeName, true, entry.name),
         onUnsupported = { notSupportedAction() },
         recordOpen = { launchIO { rememberWebDavFolderGallery(entry) } },
     ).selectable(
@@ -2264,11 +2247,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                             ),
                         )
                     },
-                    shortcut = webDavShortcut(
-                        joinRemoteArchivePath("", entry.parentRelativeName, entry.fileName),
-                        false,
-                        entry.fileName,
-                    ),
                     onUnsupported = { notSupportedAction() },
                 )
             } else {
@@ -2299,11 +2277,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                             ),
                         )
                     },
-                    shortcut = webDavShortcut(
-                        joinRemoteArchivePath("", entry.parentRelativeName, entry.fileName),
-                        false,
-                        entry.fileName,
-                    ),
                     onUnsupported = { notSupportedAction() },
                 )
             }
@@ -2341,7 +2314,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                 FolderSearch.openFolderTarget(fileName, isDirectory = false, virtual = virtual),
             )
         },
-        shortcut = webDavShortcut(fileName, false, fileName),
         onUnsupported = { notSupportedAction() },
         recordOpen = { recordFileOpened(fileName) },
     ).selectable(
@@ -2413,7 +2385,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(fileName, isDirectory = false))
                 },
-                shortcut = webDavShortcut(fileName, false, fileName),
                 onUnsupported = { notSupportedAction() },
             )
         } else if (isPdfOrEbookFileName(fileName)) {
@@ -2468,7 +2439,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(fileName, isDirectory = false))
                 },
-                shortcut = webDavShortcut(fileName, false, fileName),
                 onUnsupported = { notSupportedAction() },
             )
         } else {
@@ -2482,7 +2452,6 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(fileName, isDirectory = false))
                 },
-                shortcut = webDavShortcut(fileName, false, fileName),
                 onUnsupported = { notSupportedAction() },
             )
         }
@@ -2515,7 +2484,11 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                     colors = adaptiveTopAppBarColors(),
                     navigationIcon = {
-                        IconButton(onClick = { onTopBarBack() }, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(
+                            onClick = { onTopBarBack() },
+                            modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             FolderSelectNavIcon(folderSelect.selecting)
                         }
                     },
@@ -2542,46 +2515,26 @@ fun AnimatedVisibilityScope.WebDavBrowserScreen(
                                 refreshing = true
                                 requestForceReload()
                             },
+                            modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_BUTTON_SIZE),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(TablerIcons.Refresh, contentDescription = null)
+                            Icon(
+                                TablerIcons.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_ICON_SIZE),
+                            )
+                        }
+                        if (LocalShowNavShortcutFab.current && !hideBackToFab) {
+                            BrowseTopBarHomeAction(
+                                fromHistory = fromHistory,
+                                fromLibrary = fromLibrary || fromSidePanel,
+                                onClick = ::jumpBackToOrigin,
+                            )
                         }
                     },
                     scrollBehavior = scrollBehavior,
                 )
                 BrowseFolderSearchHistory(search)
-            }
-        },
-        floatingActionButton = {
-            // Compact phones without persistent main nav: shortcut FAB.
-            // Settings → Hide Back-to FAB: hide and map top-bar back to the same jump.
-            // Visibility follows enterAlways top-bar scroll (same collapsedFraction).
-            if (LocalShowNavShortcutFab.current && !hideBackToFab) {
-                FolderBackFab(showScrollFab) {
-                    when {
-                        fromHistory -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.History, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_history)) },
-                        )
-                        fromLibrary || fromSidePanel -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.LibraryBooks, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_library)) },
-                        )
-                        else -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.Explore, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_browse)) },
-                        )
-                    }
-                }
             }
         },
     ) { padding ->

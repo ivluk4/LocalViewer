@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -72,6 +73,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ehviewer.core.database.model.SEARCH_KIND_FOLDER
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.util.launchIO
@@ -380,12 +382,16 @@ internal class BrowseScrollToTop(private val appBar: TopAppBarState) {
     }
 }
 
+internal val BROWSE_TOP_BAR_ACTION_BUTTON_SIZE = 38.dp
+internal val BROWSE_TOP_BAR_ACTION_ICON_SIZE = 20.dp
+
 /** Folder name in the folder-view top bar. Tap returns to the top of the listing. */
 @Composable
 fun BrowseTopBarFolderTitle(title: String, onClick: () -> Unit) {
     val scrolling by Settings.browseScrollingNames.collectAsState()
     Text(
         title,
+        fontSize = 17.sp,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
@@ -423,10 +429,11 @@ fun BrowseTopBarSearchField(
             .fillMaxWidth()
             .focusRequester(focusRequester)
             .onFocusChanged { state.focused = it.isFocused },
-        textStyle = LocalTextStyle.current.copy(color = LocalContentColor.current),
+        textStyle = LocalTextStyle.current.copy(color = LocalContentColor.current, fontSize = 16.sp),
         placeholder = {
             Text(
                 text = hint,
+                fontSize = 16.sp,
                 maxLines = 1,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -469,23 +476,52 @@ fun BrowseTopBarSearchAction(
                 onBeforeClose()
                 state.close()
             },
+            modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_BUTTON_SIZE),
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
                 imageVector = TablerIcons.Close,
                 contentDescription = stringResource(R.string.clear_all),
+                modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_ICON_SIZE),
             )
         }
     } else {
         IconButton(
             onClick = { state.open() },
+            modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_BUTTON_SIZE),
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
                 imageVector = TablerIcons.Search,
                 contentDescription = stringResource(R.string.keyword_search),
+                modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_ICON_SIZE),
             )
         }
+    }
+}
+
+/** Compact header shortcut returning to the origin tab (Browse / History / Library). */
+@Composable
+fun BrowseTopBarHomeAction(
+    fromHistory: Boolean,
+    fromLibrary: Boolean,
+    onClick: () -> Unit,
+) {
+    val (icon, labelRes) = when {
+        fromHistory -> TablerIcons.History to R.string.back_to_history
+        fromLibrary -> TablerIcons.LibraryBooks to R.string.back_to_library
+        else -> TablerIcons.Home to R.string.back_to_browse
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_BUTTON_SIZE),
+        shapes = IconButtonDefaults.shapes(),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(labelRes),
+            modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_ICON_SIZE),
+        )
     }
 }
 

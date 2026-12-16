@@ -94,12 +94,6 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                 state = Settings.gridCellSize.asMutableState(),
             )
             SimpleMenuPreferenceInt(
-                title = stringResource(id = R.string.settings_square_grid),
-                entry = com.hippo.ehviewer.R.array.square_grid_entries,
-                entryValueRes = com.hippo.ehviewer.R.array.square_grid_values,
-                state = Settings.squareGrid.asMutableState(),
-            )
-            SimpleMenuPreferenceInt(
                 title = stringResource(R.string.settings_grid_caption_mode),
                 entry = com.hippo.ehviewer.R.array.caption_mode_entries,
                 entryValueRes = com.hippo.ehviewer.R.array.caption_mode_values,

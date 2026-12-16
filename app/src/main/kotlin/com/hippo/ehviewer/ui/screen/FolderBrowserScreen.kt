@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -132,8 +133,6 @@ import com.hippo.ehviewer.library.stableGalleryId
 import com.hippo.ehviewer.library.toBrowseSections
 import com.hippo.ehviewer.library.withLocalZipCentralDirectory
 import com.hippo.ehviewer.library.withManualHidden
-import com.hippo.ehviewer.shortcuts.FolderHomeShortcut
-import com.hippo.ehviewer.shortcuts.FolderShortcutTarget
 import com.hippo.ehviewer.ui.LocalShowNavShortcutFab
 import com.hippo.ehviewer.ui.OpenFileExternally
 import com.hippo.ehviewer.ui.OpenPdfExternally
@@ -272,10 +271,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
     // Scroll down hides the top bar; scroll up brings it back (enterAlways).
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val scrollToTop = remember(scrollBehavior.state) { BrowseScrollToTop(scrollBehavior.state) }
-    // FAB tracks the same enterAlways state (hide when bar collapses, show when it reappears).
-    val showScrollFab by remember {
-        derivedStateOf { scrollBehavior.state.collapsedFraction < 0.5f }
-    }
     // Restore before filteredEntries / list so Search-section items exist when scroll applies.
     BindBrowseFolderSearch(
         folderKey = searchFolderKey.ifEmpty { null },
@@ -458,7 +453,8 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
 
     fun toggleDirFavorite(dir: BrowseEntry.Directory) {
         val frame = stack.lastOrNull() ?: return
-        val rel = if (frame.relativePath.isEmpty()) dir.name else "${frame.relativePath}/${dir.name}"
+        val dirRel = dir.relativeName.ifEmpty { dir.name }
+        val rel = if (frame.relativePath.isEmpty()) dirRel else "${frame.relativePath}/$dirRel"
         // Same cache-key idea as History: absolute cover path for Library fav cell.
         val rawCover = dir.coverPath?.toString()
         val thumbKey = when {
@@ -471,7 +467,8 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
 
     fun isDirFavorite(dir: BrowseEntry.Directory): Boolean {
         val frame = stack.lastOrNull() ?: return false
-        val rel = if (frame.relativePath.isEmpty()) dir.name else "${frame.relativePath}/${dir.name}"
+        val dirRel = dir.relativeName.ifEmpty { dir.name }
+        val rel = if (frame.relativePath.isEmpty()) dirRel else "${frame.relativePath}/$dirRel"
         return BrowseFavorites.localFolderKey(frame.rootId, rel) in favoriteKeys
     }
 
@@ -2342,16 +2339,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         launchIO { with(context) { BrowseSaveAs.saveLocalFolder(dir, name, relativeName) } }
     }
 
-    fun localShortcut(childRelative: String, isDirectory: Boolean, label: String): FolderShortcutTarget? {
-        val frame = stack.lastOrNull() ?: return null
-        return FolderShortcutTarget(
-            kind = FolderHomeShortcut.KIND_LOCAL,
-            ownerId = frame.rootId,
-            path = FolderHomeShortcut.localPath(frame, childRelative, isDirectory),
-            label = label,
-        )
-    }
-
     fun localSelectKey(id: String): String {
         val frame = stack.lastOrNull()
         return "local:${frame?.rootId}:${frame?.relativePath}:${frame?.zipInnerRel}|$id"
@@ -2679,7 +2666,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         },
         onOpenInNewTab = { openLocalFolderInNewTab(dir.name, dir.path, dir.relativeName) },
         onSaveToPaths = { saveLocalFolderToPaths(dir.name, dir.path, dir.relativeName) },
-        shortcut = localShortcut(dir.relativeName, true, dir.name),
         onUnsupported = { notSupportedAction() },
         recordOpen = { recordDirectoryOpened(dir) },
     ).selectable(
@@ -2717,7 +2703,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         },
         onOpenInNewTab = { openLocalFolderInNewTab(entry.name, entry.path, entry.relativeName) },
         onSaveToPaths = { saveLocalFolderToPaths(entry.name, entry.path, entry.relativeName) },
-        shortcut = localShortcut(entry.relativeName, true, entry.name),
         onUnsupported = { notSupportedAction() },
         recordOpen = { launchIO { rememberOpenedFolderGallery(entry) } },
     ).selectable(
@@ -2764,7 +2749,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(entry.name, isDirectory = false))
                 },
-                shortcut = localShortcut(entry.name, false, entry.name),
                 onUnsupported = { notSupportedAction() },
             )
         } else {
@@ -2778,7 +2762,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(entry.name, isDirectory = false))
                 },
-                shortcut = localShortcut(entry.name, false, entry.name),
                 onUnsupported = { notSupportedAction() },
             )
         }
@@ -2820,7 +2803,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                 ),
             )
         },
-        shortcut = localShortcut(relativeName, false, path.name),
         onUnsupported = { notSupportedAction() },
         recordOpen = { recordFileOpened(path) },
     ).selectable(
@@ -2858,7 +2840,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                     onOpenFolder = {
                         openBrowseFolder(FolderSearch.openFolderTarget(relativeName, isDirectory = false))
                     },
-                    shortcut = localShortcut(relativeName, false, leaf),
                     onUnsupported = { notSupportedAction() },
                 )
             } else if (isPdfOrEbookFileName(leaf)) {
@@ -2901,7 +2882,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                     onOpenFolder = {
                         openBrowseFolder(FolderSearch.openFolderTarget(relativeName, isDirectory = false))
                     },
-                    shortcut = localShortcut(relativeName, false, leaf),
                     onUnsupported = { notSupportedAction() },
                 )
             } else {
@@ -2919,7 +2899,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                     onOpenFolder = {
                         openBrowseFolder(FolderSearch.openFolderTarget(relativeName, isDirectory = false))
                     },
-                    shortcut = localShortcut(relativeName, false, leaf),
                     onUnsupported = { notSupportedAction() },
                 )
             }
@@ -2953,7 +2932,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                     colors = adaptiveTopAppBarColors(),
                     navigationIcon = {
-                        IconButton(onClick = { onTopBarBack() }, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(
+                            onClick = { onTopBarBack() },
+                            modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             FolderSelectNavIcon(folderSelect.selecting)
                         }
                     },
@@ -2985,47 +2968,26 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                     }
                                 }
                             },
+                            modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_BUTTON_SIZE),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(TablerIcons.Refresh, contentDescription = stringResource(R.string.library_rescan))
+                            Icon(
+                                TablerIcons.Refresh,
+                                contentDescription = stringResource(R.string.library_rescan),
+                                modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_ICON_SIZE),
+                            )
+                        }
+                        if (LocalShowNavShortcutFab.current && !hideBackToFab) {
+                            BrowseTopBarHomeAction(
+                                fromHistory = fromHistory,
+                                fromLibrary = fromLibrary || fromSidePanel,
+                                onClick = ::jumpBackToOrigin,
+                            )
                         }
                     },
                     scrollBehavior = scrollBehavior,
                 )
                 BrowseFolderSearchHistory(search)
-            }
-        },
-        floatingActionButton = {
-            // Compact phones without persistent main nav: shortcut FAB.
-            // Tablets (rail) and Settings → Keep main navigation: re-tap tab instead.
-            // Settings → Hide Back-to FAB: hide and map top-bar back to the same jump.
-            // Visibility follows enterAlways top-bar scroll (same collapsedFraction).
-            if (LocalShowNavShortcutFab.current && !hideBackToFab) {
-                FolderBackFab(showScrollFab) {
-                    when {
-                        fromHistory -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.History, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_history)) },
-                        )
-                        fromLibrary || fromSidePanel -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.LibraryBooks, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_library)) },
-                        )
-                        else -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.Explore, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_browse)) },
-                        )
-                    }
-                }
             }
         },
     ) { padding ->

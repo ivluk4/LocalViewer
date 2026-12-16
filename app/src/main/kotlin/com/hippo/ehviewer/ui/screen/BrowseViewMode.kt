@@ -347,10 +347,9 @@ internal fun BrowseViewModeMenu(
     }
 
     Box(modifier) {
-        // IconButton has no onLongClick; match its 48dp target with combinedClickable.
         Box(
             modifier = Modifier
-                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .size(BROWSE_TOP_BAR_ACTION_BUTTON_SIZE)
                 .combinedClickable(
                     onClick = { expanded = true },
                     onLongClick = {
@@ -370,6 +369,7 @@ internal fun BrowseViewModeMenu(
             Icon(
                 imageVector = icon,
                 contentDescription = stringResource(R.string.browse_view_mode),
+                modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_ICON_SIZE),
             )
         }
         DropdownMenu(

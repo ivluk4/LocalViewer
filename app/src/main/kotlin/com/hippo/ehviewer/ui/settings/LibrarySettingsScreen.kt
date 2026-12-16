@@ -96,7 +96,7 @@ private const val URI_FLAGS = FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE
 fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigator) = Screen(navigator) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val libraryRoots by LocalLibrary.libraryRootsFlow().collectAsState(initial = emptyList())
-    val folderRoots by LocalLibrary.folderOnlyRootsFlow().collectAsState(initial = emptyList())
+    val folderRoots by LocalLibrary.rootsFlow().collectAsState(initial = emptyList())
     val smbSources by SmbRepository.sourcesFlow().collectAsState(initial = emptyList())
     val webDavSources by WebDavRepository.sourcesFlow().collectAsState(initial = emptyList())
     val scanning by LocalLibrary.scanning.collectAsState()
@@ -236,7 +236,6 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
             role = role,
             onDismiss = { accessChooserRole = null },
             onChooseFolderMedia = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA) },
-            onChooseFolderFiles = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA_ARCHIVE) },
             onChooseDeviceMedia = { mediaPermission.request(it) },
         )
     }
@@ -258,6 +257,37 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
             modifier = Modifier.fillMaxSize(),
             contentPadding = paddingValues,
         ) {
+            item(key = "hdr-folder") {
+                BrowseSectionHeader(stringResource(R.string.source_section_local))
+            }
+            items(folderRoots, key = { "fol-${it.id}" }) { root ->
+                ListItem(
+                    headlineContent = { Text(root.displayName.safFolderLabel()) },
+                    supportingContent = if (isMediaStoreRootUri(root.treeUri)) {
+                        null
+                    } else {
+                        { Text(root.treeUri.toUri().displayPath ?: root.treeUri) }
+                    },
+                    trailingContent = {
+                        IconButton(
+                            onClick = { launchIO { LocalLibrary.removeRoot(root) } },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(
+                                TablerIcons.Delete,
+                                contentDescription = stringResource(R.string.library_remove_root),
+                            )
+                        }
+                    },
+                )
+            }
+            item(key = "add-folder") {
+                AddSourceRow(
+                    title = stringResource(R.string.library_add_folder_source),
+                    onClick = { launchAddLocalSource(LIBRARY_ROOT_ROLE_FOLDER) },
+                )
+            }
+
             item(key = "hdr-smb") {
                 BrowseSectionHeader(stringResource(R.string.network))
             }

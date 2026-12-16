@@ -424,16 +424,6 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
         }
     }
 
-    accessChooserRole?.let { role ->
-        LocalSourceAccessDialog(
-            role = role,
-            onDismiss = { accessChooserRole = null },
-            onChooseFolderMedia = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA) },
-            onChooseFolderFiles = { launchFolderPicker(it, LIBRARY_ROOT_ACCESS_MEDIA_ARCHIVE) },
-            onChooseDeviceMedia = { mediaPermission.request(it) },
-        )
-    }
-
     // Zero content insets: NavigationRail already sits in a sibling Row, so default
     // Scaffold safeDrawing would re-apply the start system inset as a huge left gap.
     // Library/History (SearchBarScreen) already use contentWindowInsets = 0.
@@ -449,7 +439,7 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
             )
         },
     ) { padding ->
-        val empty = smbSources.isEmpty() && webDavSources.isEmpty()
+        val empty = roots.isEmpty() && storageVolumes.isEmpty() && smbSources.isEmpty() && webDavSources.isEmpty()
         val gridInset = 12.dp
         if (empty) {
             BrowseEmptyHint(
@@ -468,6 +458,41 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (storageVolumes.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "hdr-storage") {
+                        BrowseSectionHeader(stringResource(R.string.storage))
+                    }
+                    items(storageVolumes, key = { "vol-${it.uuid}" }) { volume ->
+                        val matched = matchUsbRoot(roots, volume.uuid)
+                        val favorited = matched != null && BrowseFavorites.localKey(matched.id) in favoriteKeys
+                        BrowseRootCard(
+                            title = volume.label,
+                            subtitle = storageKindLabel(volume),
+                            favorited = favorited,
+                            icon = { Icon(storageKindIcon(volume), contentDescription = null) },
+                            onClick = { UsbVolumes.requestOpen(volume) },
+                            onLongClick = {
+                                if (matched != null) notifyFavoriteToggle(BrowseFavorites.toggleLocal(matched.id))
+                            },
+                        )
+                    }
+                }
+                if (roots.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "hdr-fol") {
+                        BrowseSectionHeader(stringResource(R.string.source_section_local))
+                    }
+                    items(roots, key = { "r-${it.id}" }) { root ->
+                        val favorited = BrowseFavorites.localKey(root.id) in favoriteKeys
+                        BrowseRootCard(
+                            title = root.displayName.safFolderLabel(),
+                            subtitle = stringResource(R.string.source_section_local),
+                            favorited = favorited,
+                            icon = { Icon(TablerIcons.Folder, contentDescription = null) },
+                            onClick = { openLocalRoot(root) },
+                            onLongClick = { notifyFavoriteToggle(BrowseFavorites.toggleLocal(root.id)) },
+                        )
+                    }
+                }
                 if (smbSources.isNotEmpty() || webDavSources.isNotEmpty()) {
                     item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }, key = "hdr-net") {
                         BrowseSectionHeader(stringResource(R.string.network))
@@ -511,6 +536,53 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                         .fillMaxSize(),
                     contentPadding = PaddingValues(top = gridInset, bottom = gridInset),
                 ) {
+                    if (storageVolumes.isNotEmpty()) {
+                        item(key = "hdr-storage", span = { GridItemSpan(maxLineSpan) }) {
+                            BrowseSectionHeader(stringResource(R.string.storage))
+                        }
+                        items(storageVolumes, key = { "vol-${it.uuid}" }) { volume ->
+                            val matched = matchUsbRoot(roots, volume.uuid)
+                            val favorited = matched != null && BrowseFavorites.localKey(matched.id) in favoriteKeys
+                            ListItem(
+                                headlineContent = { BrowseFavoriteTitle(name = volume.label, favorited = favorited) },
+                                supportingContent = { Text(storageKindLabel(volume)) },
+                                leadingContent = {
+                                    Icon(storageKindIcon(volume), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = { UsbVolumes.requestOpen(volume) },
+                                        onLongClick = {
+                                            if (matched != null) notifyFavoriteToggle(BrowseFavorites.toggleLocal(matched.id))
+                                        },
+                                    ),
+                            )
+                        }
+                    }
+                    if (roots.isNotEmpty()) {
+                        item(key = "hdr-fol", span = { GridItemSpan(maxLineSpan) }) {
+                            BrowseSectionHeader(stringResource(R.string.source_section_local))
+                        }
+                        items(roots, key = { "r-${it.id}" }) { root ->
+                            val favorited = BrowseFavorites.localKey(root.id) in favoriteKeys
+                            ListItem(
+                                headlineContent = {
+                                    BrowseFavoriteTitle(name = root.displayName.safFolderLabel(), favorited = favorited)
+                                },
+                                supportingContent = { Text(stringResource(R.string.source_section_local)) },
+                                leadingContent = {
+                                    Icon(TablerIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = { openLocalRoot(root) },
+                                        onLongClick = { notifyFavoriteToggle(BrowseFavorites.toggleLocal(root.id)) },
+                                    ),
+                            )
+                        }
+                    }
                     if (smbSources.isNotEmpty() || webDavSources.isNotEmpty()) {
                         item(
                             key = "hdr-net",

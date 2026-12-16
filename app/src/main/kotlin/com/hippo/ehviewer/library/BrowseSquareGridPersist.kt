@@ -28,12 +28,9 @@ object BrowseSquareGridPersist {
     private val changes = MutableStateFlow(0)
     val revision: StateFlow<Int> = changes.asStateFlow()
 
-    fun resolve(folder: BrowseFolderId, skipAncestorKeys: Set<String> = emptySet()): BrowseSquareGridMatch? = resolveLocked(
-        folder = folder,
-        savedKeys = Settings.persistSquareGrid.value,
-        overrides = overrides,
-        skipAncestorKeys = skipAncestorKeys,
-    )
+    /** Square grid is fixed to [SquareGridMode.All]: no per-folder locks. */
+    @Suppress("UNUSED_PARAMETER")
+    fun resolve(folder: BrowseFolderId, skipAncestorKeys: Set<String> = emptySet()): BrowseSquareGridMatch? = null
 
     internal fun resolveLocked(
         folder: BrowseFolderId,
@@ -57,7 +54,7 @@ object BrowseSquareGridPersist {
     }
 
     fun effective(folder: BrowseFolderId?, skipAncestorKeys: Set<String> = emptySet()): SquareGridMode = folder?.let { resolve(it, skipAncestorKeys)?.effective }
-        ?: SquareGridMode.fromPref(Settings.squareGrid.value)
+        ?: SquareGridMode.All
 
     fun isLockedOff(folder: BrowseFolderId?, skipAncestorKeys: Set<String> = emptySet()): Boolean = folder?.let { resolve(it, skipAncestorKeys)?.effective == SquareGridMode.Off } == true
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
@@ -126,8 +127,6 @@ import com.hippo.ehviewer.library.smbBrowseVirtual
 import com.hippo.ehviewer.library.stableGalleryId
 import com.hippo.ehviewer.library.toRemoteBrowseSections
 import com.hippo.ehviewer.library.withManualHidden
-import com.hippo.ehviewer.shortcuts.FolderHomeShortcut
-import com.hippo.ehviewer.shortcuts.FolderShortcutTarget
 import com.hippo.ehviewer.smb.SmbGateway
 import com.hippo.ehviewer.smb.SmbPasswordStore
 import com.hippo.ehviewer.smb.SmbRepository
@@ -349,10 +348,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
     // Scroll down hides the top bar; scroll up brings it back (enterAlways).
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val scrollToTop = remember(scrollBehavior.state) { BrowseScrollToTop(scrollBehavior.state) }
-    // FAB tracks the same enterAlways state (hide when bar collapses, show when it reappears).
-    val showScrollFab by remember {
-        derivedStateOf { scrollBehavior.state.collapsedFraction < 0.5f }
-    }
 
     val relativeDir = relativeDirForMode
     val folderSelect = remember { FolderSelectState() }
@@ -1993,16 +1988,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
         }
     }
 
-    fun smbShortcut(child: String, isDirectory: Boolean, label: String): FolderShortcutTarget? {
-        val id = source?.id ?: return null
-        return FolderShortcutTarget(
-            kind = FolderHomeShortcut.KIND_SMB,
-            ownerId = id,
-            path = FolderHomeShortcut.folderPath(relativeDir, child, isDirectory),
-            label = label.substringAfterLast('/').ifBlank { label },
-        )
-    }
-
     fun smbKey(id: String): String = "smb:$sourceId:$relativeDir|$id"
 
     fun remoteSelectId(entry: BrowseEntryRemote): String = when (entry) {
@@ -2268,7 +2253,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
         },
         onOpenInNewTab = { openRemoteFolderInNewTab(name) },
         onSaveToPaths = { saveRemoteFolderToPaths(name) },
-        shortcut = smbShortcut(name, true, name),
         onUnsupported = { notSupportedAction() },
         recordOpen = { recordDirectoryOpened(name, coverFileName) },
     ).selectable(
@@ -2305,7 +2289,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
         },
         onOpenInNewTab = { openRemoteFolderInNewTab(entry.relativeName) },
         onSaveToPaths = { saveRemoteFolderToPaths(entry.relativeName) },
-        shortcut = smbShortcut(entry.relativeName, true, entry.name),
         onUnsupported = { notSupportedAction() },
         recordOpen = { launchIO { rememberSmbFolderGallery(entry) } },
     ).selectable(
@@ -2375,11 +2358,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                             ),
                         )
                     },
-                    shortcut = smbShortcut(
-                        joinRemoteArchivePath("", entry.parentRelativeName, entry.fileName),
-                        false,
-                        entry.fileName,
-                    ),
                     onUnsupported = { notSupportedAction() },
                 )
             } else {
@@ -2410,11 +2388,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                             ),
                         )
                     },
-                    shortcut = smbShortcut(
-                        joinRemoteArchivePath("", entry.parentRelativeName, entry.fileName),
-                        false,
-                        entry.fileName,
-                    ),
                     onUnsupported = { notSupportedAction() },
                 )
             }
@@ -2452,7 +2425,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                 FolderSearch.openFolderTarget(fileName, isDirectory = false, virtual = virtual),
             )
         },
-        shortcut = smbShortcut(fileName, false, fileName),
         onUnsupported = { notSupportedAction() },
         recordOpen = { recordFileOpened(fileName) },
     ).selectable(
@@ -2524,7 +2496,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(fileName, isDirectory = false))
                 },
-                shortcut = smbShortcut(fileName, false, fileName),
                 onUnsupported = { notSupportedAction() },
             )
         } else if (isPdfOrEbookFileName(fileName)) {
@@ -2575,7 +2546,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(fileName, isDirectory = false))
                 },
-                shortcut = smbShortcut(fileName, false, fileName),
                 onUnsupported = { notSupportedAction() },
             )
         } else {
@@ -2589,7 +2559,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                 onOpenFolder = {
                     openBrowseFolder(FolderSearch.openFolderTarget(fileName, isDirectory = false))
                 },
-                shortcut = smbShortcut(fileName, false, fileName),
                 onUnsupported = { notSupportedAction() },
             )
         }
@@ -2622,7 +2591,11 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                     colors = adaptiveTopAppBarColors(),
                     navigationIcon = {
-                        IconButton(onClick = { onTopBarBack() }, shapes = IconButtonDefaults.shapes()) {
+                        IconButton(
+                            onClick = { onTopBarBack() },
+                            modifier = Modifier.size(40.dp),
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             FolderSelectNavIcon(folderSelect.selecting)
                         }
                     },
@@ -2652,46 +2625,26 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                                 source?.let { SmbGateway.refreshNameLookup(it) }
                                 requestForceReload()
                             },
+                            modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_BUTTON_SIZE),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(TablerIcons.Refresh, contentDescription = null)
+                            Icon(
+                                TablerIcons.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(BROWSE_TOP_BAR_ACTION_ICON_SIZE),
+                            )
+                        }
+                        if (LocalShowNavShortcutFab.current && !hideBackToFab) {
+                            BrowseTopBarHomeAction(
+                                fromHistory = fromHistory,
+                                fromLibrary = fromLibrary || fromSidePanel,
+                                onClick = ::jumpBackToOrigin,
+                            )
                         }
                     },
                     scrollBehavior = scrollBehavior,
                 )
                 BrowseFolderSearchHistory(search)
-            }
-        },
-        floatingActionButton = {
-            // Compact phones without persistent main nav: shortcut FAB.
-            // Settings → Hide Back-to FAB: hide and map top-bar back to the same jump.
-            // Visibility follows enterAlways top-bar scroll (same collapsedFraction).
-            if (LocalShowNavShortcutFab.current && !hideBackToFab) {
-                FolderBackFab(showScrollFab) {
-                    when {
-                        fromHistory -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.History, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_history)) },
-                        )
-                        fromLibrary || fromSidePanel -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.LibraryBooks, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_library)) },
-                        )
-                        else -> ExtendedFloatingActionButton(
-                            onClick = { jumpBackToOrigin() },
-                            icon = {
-                                Icon(TablerIcons.Explore, contentDescription = null)
-                            },
-                            text = { Text(stringResource(R.string.back_to_browse)) },
-                        )
-                    }
-                }
             }
         },
     ) { padding ->

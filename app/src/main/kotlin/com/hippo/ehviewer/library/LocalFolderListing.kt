@@ -1211,6 +1211,25 @@ fun materializeLocalEntries(
     // Re-apply zip-as-dir preference so RAM/disk cache respects the current toggle.
     val entries = ZipAsDirListing.applyZipAsDirPreferenceLocal(remote, baseDir)
     val unreachable = cachedUnreachableDirectoryNames(entries)
+    // Device-media root lists flat albums whose relativeName is the full path
+    // (Pictures/Gallery/owner/X); show the leaf, plus its parent when two share a name.
+    val flatAlbumRoot = baseDir.isMediaStorePath() && baseDir.mediaStoreRelativeDir().isEmpty()
+    val leafClash = if (flatAlbumRoot) {
+        entries.filterIsInstance<BrowseEntryRemote.Directory>()
+            .groupingBy { it.relativeName.trimEnd('/').substringAfterLast('/').lowercase() }
+            .eachCount()
+    } else {
+        emptyMap()
+    }
+    fun flatAlbumLabel(rel: String): String {
+        val parts = rel.trim('/').split('/')
+        val leaf = parts.last()
+        return if ((leafClash[leaf.lowercase()] ?: 0) > 1 && parts.size > 1) {
+            parts.takeLast(2).joinToString("/")
+        } else {
+            leaf
+        }
+    }
     return entries.mapNotNull { entry ->
         if (entry.isUnderUnreachableFolder(unreachable)) return@mapNotNull null
         when (entry) {
@@ -1238,7 +1257,12 @@ fun materializeLocalEntries(
                 }
                 BrowseEntry.Directory(
                     name = if (path.isMediaStorePath()) {
-                        MediaStoreFs.volumeLabel(path.mediaStoreRelativeDir()) ?: entry.name
+                        MediaStoreFs.volumeLabel(path.mediaStoreRelativeDir())
+                            ?: if (flatAlbumRoot && '/' in entry.relativeName.trim('/')) {
+                                flatAlbumLabel(entry.relativeName)
+                            } else {
+                                entry.name
+                            }
                     } else {
                         entry.name
                     },

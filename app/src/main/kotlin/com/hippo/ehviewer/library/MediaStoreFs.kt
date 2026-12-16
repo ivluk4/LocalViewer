@@ -587,7 +587,13 @@ object MediaStoreFs {
 
     private fun listChildrenRelative(relativeDir: String, audio: Boolean = false, recursive: Boolean = false): List<Child> {
         fun path(relative: String) = if (audio) "$DEVICE_MUSIC_PATH/$relative".trimEnd('/').toPath() else mediaStoreDirPath(relative)
-        val dirs = linkedMapOf<String, Path>()
+        // Keyed by lowercase: the media volume is case-insensitive, so "Pictures" and
+        // "pictures" (written by different apps) are the same physical folder.
+        val dirs = linkedMapOf<String, Pair<String, Path>>()
+        // Device-media root: list every folder that directly holds media as a flat album
+        // list (no Pictures/Gallery/owner/ drilling). Real tree roots (non-empty) stay nested.
+        val flatAlbums = relativeDir.isEmpty() && !audio && !recursive
+        val albumRel = HashMap<String, String>()
         // Deduplicate files that appear under both collections (unlikely) or same name.
         val files = linkedMapOf<String, Child>()
         val prefix = if (relativeDir.isEmpty()) "" else "$relativeDir/"
@@ -600,12 +606,32 @@ object MediaStoreFs {
             lastMod: Long,
             mime: String?,
         ) {
-            if (recursive || relPath == relativeDir) {
+            if (flatAlbums) {
+                val rel = relPath.trimEnd('/')
+                if (rel.isNotEmpty()) {
+                    val key = rel.lowercase()
+                    if (key !in dirs) {
+                        // Name = full relative path so navigation (parent + name) lands on the
+                        // real folder; the UI shortens it for display (materializeLocalEntries).
+                        dirs[key] = rel to path(rel)
+                        albumRel[key] = rel
+                    }
+                }
+                return
+            }
+            if (recursive || relPath.equals(relativeDir, ignoreCase = true)) {
                 val file = path(relPath) / displayName
                 files.putIfAbsent(file.toString(), Child(displayName, false, file, size, lastMod, mime))
-            } else if (relPath.startsWith(prefix)) {
-                val child = relPath.removePrefix(prefix).substringBefore('/')
-                if (child.isNotEmpty()) dirs.putIfAbsent(child, path(prefix + child))
+            } else if (relPath.startsWith(prefix, ignoreCase = true)) {
+                val child = relPath.substring(prefix.length).substringBefore('/')
+                if (child.isNotEmpty()) {
+                    val key = child.lowercase()
+                    val existing = dirs[key]
+                    // Prefer the properly capitalised spelling over an all-lowercase duplicate.
+                    if (existing == null || (existing.first == key && child != key)) {
+                        dirs[key] = child to path(prefix + child)
+                    }
+                }
             }
         }
 
@@ -720,7 +746,7 @@ object MediaStoreFs {
             )
         }
 
-        val dirChildren = dirs.map { (name, path) -> Child(name, true, path) }
+        val dirChildren = dirs.values.map { (name, path) -> Child(name, true, path) }
             .sortedWith { a, b -> naturalCompare(a.name, b.name) }
         val fileChildren = files.values.toMutableList()
             .also { it.sortWith { a, b -> naturalCompare(a.name, b.name) } }

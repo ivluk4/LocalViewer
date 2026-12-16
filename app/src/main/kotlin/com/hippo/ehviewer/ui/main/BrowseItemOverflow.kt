@@ -42,8 +42,6 @@ import com.hippo.ehviewer.library.BrowseFolderId
 import com.hippo.ehviewer.library.BrowseManualHidePersist
 import com.hippo.ehviewer.library.FileRemovalAction
 import com.hippo.ehviewer.library.canOpenAsText
-import com.hippo.ehviewer.shortcuts.FolderHomeShortcut
-import com.hippo.ehviewer.shortcuts.FolderShortcutTarget
 import com.hippo.ehviewer.ui.LocalSnackBarHostState
 import com.hippo.ehviewer.ui.OpenFileExternally
 import kotlinx.coroutines.CancellationException
@@ -99,8 +97,6 @@ data class BrowseOverflowActions(
     val onUnsupported: () -> Unit,
     /** Null hides the item (missing remote source). */
     val onShareViaHttp: (() -> Unit)? = null,
-    /** Home-screen pin for this item. Null hides the menu row. */
-    val shortcut: FolderShortcutTarget? = null,
     /** Still-image conversion. Null hides Convert to…. */
     val onConvert: (suspend (StillExportTarget) -> Unit)? = null,
     /** Set on folder-view rows so the overflow can enter select mode. */
@@ -165,7 +161,6 @@ fun BrowseItemOverflowButton(
     val galleryConvert = galleryConversionRoot(actions)
     val resolvedGallery = resolvedGalleryConversion(actions)
     val canConvert = galleryConvert != null || resolvedGallery || (actions.onConvert != null && actions.convertStill != null)
-    val shortcutUnsupported = stringResource(R.string.browse_shortcut_unsupported)
     val grid = placement == BrowseOverflowPlacement.GridBottomEnd
     val more = stringResource(R.string.browse_item_more)
     val haptic = LocalHapticFeedback.current
@@ -447,18 +442,6 @@ fun BrowseItemOverflowButton(
                     actions.onOpenFolder?.invoke()
                 },
             )
-            val shortcut = actions.shortcut
-            if (shortcut != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browse_create_shortcut)) },
-                    onClick = {
-                        expanded = false
-                        if (!FolderHomeShortcut.request(context, shortcut)) {
-                            Toast.makeText(context, shortcutUnsupported, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-            }
             val file = actions.uploadSource
             val name = actions.selectTitle
             if (!actions.selectFolder && file != null && name != null && canOpenAsText(name)) {

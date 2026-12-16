@@ -223,9 +223,7 @@ object GalleryGridDefaults {
 
     @Composable
     fun squareGridMode(): SquareGridMode {
-        LocalSquareGridModeOverride.current?.let { return it }
-        val pref by Settings.squareGrid.collectAsState()
-        return SquareGridMode.fromPref(pref)
+        return SquareGridMode.All
     }
 
     @Composable

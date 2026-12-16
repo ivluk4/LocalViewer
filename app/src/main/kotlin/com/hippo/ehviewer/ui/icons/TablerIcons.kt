@@ -41,6 +41,8 @@ object TablerIcons {
     val GridView: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_grid_view)
     val HighQuality: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_high_quality)
     val History: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_history)
+    val Home: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_home)
+    val HomeFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_home_filled)
     val Info: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_info)
     val InfoFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_info_filled)
     val InsertDriveFile: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_tabler_insert_drive_file)

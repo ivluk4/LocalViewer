@@ -52,7 +52,6 @@ fun LocalSourceAccessDialog(
     role: Int,
     onDismiss: () -> Unit,
     onChooseFolderMedia: (role: Int) -> Unit,
-    onChooseFolderFiles: (role: Int) -> Unit,
     onChooseDeviceMedia: (role: Int) -> Unit,
 ) {
     val isLibrary = role == LIBRARY_ROOT_ROLE_LIBRARY
@@ -97,15 +96,6 @@ fun LocalSourceAccessDialog(
                         onClick = {
                             onDismiss()
                             onChooseFolderMedia(role)
-                        },
-                    )
-                    SourceAccessOption(
-                        icon = TablerIcons.Inventory2,
-                        title = stringResource(R.string.source_access_folder_files),
-                        summary = stringResource(R.string.source_access_folder_files_summary),
-                        onClick = {
-                            onDismiss()
-                            onChooseFolderFiles(role)
                         },
                     )
                     SourceAccessOption(
