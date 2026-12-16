@@ -32,7 +32,11 @@ internal fun <T : BrowseVisibility> LazyGridScope.browseFolderSections(
     fun section(id: BrowseFolderSection, header: String, title: Int, rows: List<T>) {
         if (rows.isEmpty()) return
         val compact = followsGrid
-        item(key = header, span = { GridItemSpan(maxLineSpan) }) {
+        item(
+            key = header,
+            contentType = { "section-header" },
+            span = { GridItemSpan(maxLineSpan) },
+        ) {
             BrowseSectionHeader(
                 stringResource(title),
                 section = id,
@@ -42,7 +46,11 @@ internal fun <T : BrowseVisibility> LazyGridScope.browseFolderSections(
         }
         followsGrid = grid && id != BrowseFolderSection.Directories && id !in collapsed
         if (id in collapsed) return
-        items(rows, key = key) { entry ->
+        items(
+            rows,
+            key = key,
+            contentType = { "${id.name}-${if (grid) "grid" else "list"}" },
+        ) { entry ->
             render(entry, grid, false, Modifier.thenIf(animateItems) { animateItem() })
         }
     }

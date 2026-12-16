@@ -26,24 +26,12 @@ class BaselineProfileGenerator {
             pressHome()
             startActivityAndWait()
 
-            // Onboarding
-            if (device.hasObject(By.text("Username"))) {
-                device.findObject(By.scrollable(true))?.run {
-                    scrollUntil(Direction.DOWN, Until.hasObject(By.text("Guest mode")))
-                }
-                device.findObject(By.text("Guest mode")).click()
-            }
-
-            // Gallery list
-            device.wait(Until.hasObject(By.text("NON-H")), 10_000)
+            // Wait for home/sources list to settle and scroll through folders/media.
+            device.wait(Until.hasObject(By.scrollable(true)), 10_000)
             device.findObject(By.scrollable(true))?.run {
                 fling(Direction.DOWN)
-                click()
+                fling(Direction.UP)
             }
-
-            // Gallery detail
-            device.wait(Until.hasObject(By.text("Similar")), 10_000)
-            device.findObject(By.hasDescendant(By.text("Read")).scrollable(true))?.fling(Direction.DOWN)
 
             device.waitForIdle()
         }

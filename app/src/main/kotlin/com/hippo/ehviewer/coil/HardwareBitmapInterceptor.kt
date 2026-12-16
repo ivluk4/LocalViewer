@@ -11,6 +11,7 @@ import coil3.intercept.Interceptor.Chain
 import coil3.request.ImageRequest
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
+import com.hippo.ehviewer.library.LandscapeCoverMarks
 
 private val hardwareThresholdKey = Extras.Key(default = 16384)
 
@@ -39,7 +40,12 @@ object HardwareBitmapInterceptor : Interceptor {
         val result = chain.proceed()
         if (result !is SuccessResult) return result
         val request = result.request
-        return when (val image = result.image) {
+        val image = result.image
+        val coverPath = request.data as? CoverPath
+        if (coverPath != null && image.width > 0 && image.height > 0) {
+            LandscapeCoverMarks.notePath(coverPath.path, image.width, image.height)
+        }
+        return when (image) {
             is BitmapImageWithExtraInfo -> {
                 // Bitmap.copy drops gain maps — keep software bitmap for Ultra HDR.
                 if (image.hasGainmap) return result

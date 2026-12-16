@@ -1,6 +1,5 @@
 package com.hippo.ehviewer.coil
 
-import android.graphics.BitmapFactory
 import coil3.ImageLoader
 import coil3.Uri as CoilUri
 import coil3.decode.ContentMetadata
@@ -20,8 +19,8 @@ import com.hippo.ehviewer.image.hdr.isHdrConvertCandidateExtension
 import com.hippo.ehviewer.image.hdr.isHeicImageExtension
 import com.hippo.ehviewer.image.hdr.isRawStillExtension
 import com.hippo.ehviewer.image.hdr.needsGeneratedPageThumb
-import com.hippo.ehviewer.library.LandscapeCoverMarks
 import com.hippo.ehviewer.library.ReaderPageThumb
+import com.hippo.ehviewer.library.ZipPaths
 import com.hippo.ehviewer.library.isImageFileName
 import com.hippo.ehviewer.util.FileUtils
 import java.io.File
@@ -53,9 +52,11 @@ class CoverPathFetcher(
         // Use the folder/reader identity without changing the Coil request key.
         // Probe before opening/extracting the origin, and never swap a painted request.
         val thumbIdentity = "local:${data.path}"
-        ReaderPageThumb.find(thumbIdentity)?.let { cached ->
-            noteCoverBounds(data.path, cached)
-            return openAsSource(cached)
+        val preExt = FileUtils.getExtensionFromFilename(data.path)?.lowercase()
+        if (ZipPaths.isZipPath(data.path) || needsGeneratedPageThumb(preExt) || !isImageFileName(data.path)) {
+            ReaderPageThumb.find(thumbIdentity)?.let { cached ->
+                return openAsSource(cached)
+            }
         }
         val resolved = resolveFile()
         val hint = coverConvertHint(data.path, resolved.name)
@@ -76,8 +77,6 @@ class CoverPathFetcher(
             isHdrConvertCandidateExtension(ext) -> HdrConvertCache.ensureCoilReady(resolved, hint)
             else -> resolved
         }
-        // Coil called fetch, so this cover is actually being decoded (not a memory hit).
-        noteCoverBounds(data.path, openPath)
         return openAsSource(openPath)
     }
 
@@ -92,18 +91,6 @@ class CoverPathFetcher(
             }
         }
         return path
-    }
-
-    private fun noteCoverBounds(requestPath: String, openPath: Path) {
-        val file = File(openPath.toString())
-        if (!file.isFile) return
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, opts)
-        if (opts.outWidth <= 0 || opts.outHeight <= 0) return
-        LandscapeCoverMarks.notePath(requestPath, opts.outWidth, opts.outHeight)
-        if (openPath.toString() != requestPath) {
-            LandscapeCoverMarks.notePath(openPath.toString(), opts.outWidth, opts.outHeight)
-        }
     }
 
     private fun openAsSource(openPath: Path): SourceFetchResult {

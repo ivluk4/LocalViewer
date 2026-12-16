@@ -1023,11 +1023,6 @@ abstract class PageLoader(
                 else -> Unit
             }
         }
-        lock.write {
-            for (i in 0 until n) {
-                if (!keep(i)) cache.remove(i)
-            }
-        }
     }
 
     /** Free browse thumbs and offscreen decoded pages before retrying an OOM decode. */

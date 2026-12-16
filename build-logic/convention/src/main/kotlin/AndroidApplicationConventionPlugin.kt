@@ -25,7 +25,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             jvmToolchain(javaVersion)
             compilerOptions {
                 configureKotlin(includeKotlinX = true)
-                configureKotlinCompose()
+                configureKotlinCompose(rootProject.file("compose_stability.conf").absolutePath)
                 jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
             }
         }

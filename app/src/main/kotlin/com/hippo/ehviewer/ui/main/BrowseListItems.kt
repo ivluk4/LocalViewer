@@ -1803,7 +1803,9 @@ fun BrowseCoverThumb(
         downloadNetworkArchiveThumbs,
         allowRemoteFetch,
     ) {
-        if (pageThumbId != null) {
+        if (pageThumbId != null &&
+            (cover !is BrowseCover.Local || isGeneratedLocalThumb || ZipPaths.isZipPath(cover.path.toString()))
+        ) {
             val cached = withIOContext { ReaderPageThumb.find(pageThumbId) }
             if (cached != null) {
                 if (localPath != cached) localPath = cached

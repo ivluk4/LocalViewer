@@ -16,7 +16,7 @@ class MultiplatformLibraryComposeConventionPlugin : Plugin<Project> {
 
         configure<KotlinMultiplatformExtension> {
             compilerOptions {
-                configureKotlinCompose()
+                configureKotlinCompose(rootProject.file("compose_stability.conf").absolutePath)
             }
         }
     }

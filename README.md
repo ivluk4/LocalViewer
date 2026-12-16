@@ -25,9 +25,9 @@ Unnecessary modules from upstream (e-book reader, music player, USB DAC, cloud c
 ## Features
 
 - **Unified Photo & Video Hub**: Browse Local, SMB, and WebDAV sources from a clean home hub with floating glass-pill navigation and compact folder headers.
-- **Media3 + FFmpeg Video Player**: Built-in hardware & FFmpeg software playback with HDR tone mapping, external subtitles/audio tracks, playlist auto-advance, and `PixelCopy` frame capture fallback.
-- **High-Quality Image Viewer**: Supports Webtoon & Left-to-Right reading modes, high-resolution decoding, JXL, AVIF, HEIC, JXR, ProXDR, and 16-bit RAW / HDR rendering.
-- **1:1 Square Grid & Folder Tools**: Clean square thumbnails, folder favorites pinning, per-folder search, and quick layout/sort controls.
+- **Media3 + FFmpeg Video Player**: Built-in hardware & FFmpeg software playback with HDR tone mapping, external subtitles/audio tracks, playlist auto-advance, 512 MiB network stream disk cache (`SimpleCache`), throttled network scrubbing, and `PixelCopy` frame capture fallback.
+- **High-Quality Image Viewer**: Supports Webtoon & Left-to-Right reading modes, smart LRU page caching, high-resolution decoding, JXL, AVIF, HEIC, JXR, ProXDR, and 16-bit RAW / HDR rendering.
+- **Fast Browsing & Folder Tools**: Memoized folder sorting, typed grid slots, multi-threaded Coil thumbnail decoding, 1:1 square thumbnails, folder favorites pinning, per-folder search, and quick layout/sort controls.
 - **Material Design 3**: Dynamic Color, dark/light themes, and smooth Compose transitions.
 
 ## Setup Tips

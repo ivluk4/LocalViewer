@@ -37,6 +37,7 @@ import androidx.lifecycle.coroutineScope
 import coil3.EventListener
 import coil3.SingletonImageLoader
 import coil3.asImage
+import coil3.decode.BitmapFactoryDecoder
 import coil3.gif.AnimatedImageDecoder
 import coil3.memory.MemoryCache
 import coil3.network.ConnectivityChecker
@@ -53,6 +54,7 @@ import com.ehviewer.core.files.deleteContent
 import com.ehviewer.core.ui.util.initSETConnection
 import com.ehviewer.core.util.launchIO
 import com.ehviewer.core.util.logcat
+import kotlinx.coroutines.sync.Semaphore
 import com.hippo.ehviewer.coil.CoverPathFetcher
 import com.hippo.ehviewer.coil.CoverPathKeyer
 import com.hippo.ehviewer.coil.CropBorderInterceptor
@@ -119,7 +121,6 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
         }
         CrashHandler.install()
         super.onCreate()
-        runCatching { com.hippo.ehviewer.library.UsbVolumes.start(this@EhApplication) }.onFailure { logcat(it) }
         System.loadLibrary("ehviewer")
         // SMB + WebDAV: pause keep-alive on activity stop (external player); do not drop
         // the browse pool. Screen-off / Recents still tear sockets down.
@@ -148,6 +149,11 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
         // Path change (Wi‑Fi, cell, VPN/EasyTier) can leave dead keep-alives — reset pools/clients.
         registerNetworkPathCallbacks()
         launchIO {
+            launch { ExternalStorageRoots.warm() }
+            launch {
+                runCatching { com.hippo.ehviewer.library.UsbVolumes.start(this@EhApplication) }
+                    .onFailure { logcat(it) }
+            }
             @Suppress("UNUSED_EXPRESSION")
             launch { EhDB }
             launch { dataStateFlow.value }
@@ -166,8 +172,6 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
                 }
             }
         }
-        // Before StrictMode: cache storage roots used by Uri.displayPath in Compose.
-        ExternalStorageRoots.warm()
         if (BuildConfig.DEBUG) {
             StrictMode.enableDefaults()
             Composer.setDiagnosticStackTraceMode(ComposeStackTraceMode.SourceInformation)
@@ -302,6 +306,7 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: Context) = context.imageLoader {
         interceptorCoroutineContext(Dispatchers.Default)
+        decoderCoroutineContext(Dispatchers.Default)
         components {
             serviceLoaderEnabled(false)
             add(
@@ -326,6 +331,11 @@ class EhApplication : Application(), SingletonImageLoader.Factory {
             add(AnimatedImageDecoder.Factory(false))
             // serviceLoaderEnabled(false): register SVG explicitly (coil-svg).
             add(SvgDecoder.Factory())
+            add(
+                BitmapFactoryDecoder.Factory(
+                    parallelismLock = Semaphore(Runtime.getRuntime().availableProcessors().coerceIn(4, 8)),
+                ),
+            )
         }
         // Dedicated budgets for library/browse covers (reader pages use their own path).
         memoryCache { thumbMemoryCache }

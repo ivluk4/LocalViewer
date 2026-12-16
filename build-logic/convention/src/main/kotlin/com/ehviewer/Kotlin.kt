@@ -27,7 +27,7 @@ internal fun KotlinCommonCompilerOptions.configureKotlin(includeKotlinX: Boolean
     )
 }
 
-internal fun KotlinCommonCompilerOptions.configureKotlinCompose() {
+internal fun KotlinCommonCompilerOptions.configureKotlinCompose(stabilityConfigPath: String) {
     optIn.addAll(
         "androidx.compose.animation.ExperimentalAnimationApi",
         "androidx.compose.animation.ExperimentalSharedTransitionApi",
@@ -38,5 +38,9 @@ internal fun KotlinCommonCompilerOptions.configureKotlinCompose() {
         "androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi",
         "androidx.compose.runtime.ExperimentalComposeRuntimeApi",
         "androidx.compose.ui.ExperimentalComposeUiApi",
+    )
+    freeCompilerArgs.addAll(
+        "-P",
+        "plugin:androidx.compose.compiler.plugins.kotlin:stabilityConfigurationPath=$stabilityConfigPath",
     )
 }

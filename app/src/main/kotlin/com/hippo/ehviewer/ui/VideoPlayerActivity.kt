@@ -68,6 +68,7 @@ import com.hippo.ehviewer.provider.StreamDocumentProvider
 import com.hippo.ehviewer.provider.StreamDocumentRegistry
 import com.hippo.ehviewer.ui.player.CurrentNetworkVideoPlay
 import com.hippo.ehviewer.ui.player.DeinterlaceMode
+import com.hippo.ehviewer.ui.player.VideoPlayerCache
 import com.hippo.ehviewer.ui.player.FieldOrder
 import com.hippo.ehviewer.ui.player.InternalVideoPlaylistRegistry
 import com.hippo.ehviewer.ui.player.InternalVideoSource
@@ -1041,9 +1042,16 @@ class VideoPlayerActivity : AppCompatActivity() {
         savedSubtitleTrack = null
         trackSupportsHdrToneMapping = null
         hdrToneMappingFailed = false
+        val boost = boostFolder?.let { sessionAudioBoostByFolder[it] } ?: 0
+        val networkCacheKey = if (network) {
+            VideoPlayerCache.cacheKeyForNetworkMedia(uri, boostFolder, title)
+        } else {
+            null
+        }
         val mediaItem = MediaItem.Builder()
             .setUri(uri)
             .apply {
+                if (!networkCacheKey.isNullOrBlank()) setCustomCacheKey(networkCacheKey)
                 if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
                 var selectFirstSubtitle = true
                 val subtitles = subtitleTokens.mapNotNull { token ->
@@ -1069,7 +1077,6 @@ class VideoPlayerActivity : AppCompatActivity() {
             .build()
 
         // Start on the direct path. The selected video track enables tone mapping only if it is HDR.
-        val boost = boostFolder?.let { sessionAudioBoostByFolder[it] } ?: 0
         player?.takeIf { playerUsesNetworkSource == network && playerHdrMode == Settings.MEDIA3_HDR && audioBoostDb == boost }?.let { existing ->
             playerView?.cancelSurfaceDrag()
             existing.playWhenReady = false
@@ -1143,7 +1150,11 @@ class VideoPlayerActivity : AppCompatActivity() {
             .setDeviceVolumeControlEnabled(true)
 
         val subtitles = Media3SubtitleParserFactory()
-        val sources = if (network) DefaultDataSource.Factory(this, StreamDocDataSource.Factory()) else DefaultDataSource.Factory(this)
+        val sources = if (network) {
+            DefaultDataSource.Factory(this, VideoPlayerCache.dataSourceFactory(this))
+        } else {
+            DefaultDataSource.Factory(this)
+        }
         val mediaSourceFactory = DefaultMediaSourceFactory(this, videoExtractorsFactory(subtitles, sources = sources, softwareAvchdUri = softwareAvchdUri))
             .setDataSourceFactory(sources)
             .setSubtitleParserFactory(subtitles)

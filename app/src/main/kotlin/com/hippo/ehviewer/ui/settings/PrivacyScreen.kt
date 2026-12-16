@@ -29,6 +29,7 @@ import com.hippo.ehviewer.Settings
 import com.hippo.ehviewer.asMutableState
 import com.hippo.ehviewer.library.BrowseModePersist
 import com.hippo.ehviewer.library.NetworkFolderIndexCache
+import com.hippo.ehviewer.ui.player.VideoPlayerCache
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.main.HttpShare
 import com.hippo.ehviewer.ui.main.NavigationIcon
@@ -105,6 +106,7 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
             ) {
                 thumbMemoryCache.clear()
                 runCatching { thumbCache.clear() }
+                VideoPlayerCache.releaseIfOpen()
                 AppConfig.clearAppCacheFolders()
                 launchSnackbar(appCacheCleared)
             }

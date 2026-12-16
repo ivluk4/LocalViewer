@@ -3024,7 +3024,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                 state = rootGridState,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
-                                items(roots, key = { it.id }) { root ->
+                                items(
+                                    roots,
+                                    key = { it.id },
+                                    contentType = { "local-root" },
+                                ) { root ->
                                     BrowseDirectoryRow(
                                         name = root.displayName,
                                         onClick = { enterRoot(root) },
@@ -3066,39 +3070,45 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                             filteredEntries.toBrowseSections(effectiveContentMode)
                         }
                         // Folder listing follows the folder-view Name/Date/Size setting.
-                        val dirsRaw = sections.directories
-                            .filterIsInstance<BrowseEntry.Directory>()
-                            .sortedForBrowseFolderUi(
-                                browseSortMode,
-                                browseSortAscending,
-                                nameOf = { it.name },
-                                dateOf = { it.lastModifiedMs },
-                                sizeOf = { it.size },
-                                virtualOnTop = virtualGalleryOnTop,
-                                isVirtual = { it.virtual },
-                            )
-                        val dirs = if (favoritesOnTop) {
-                            val (fav, rest) = dirsRaw.partition { isDirFavorite(it) }
-                            fav + rest
-                        } else {
-                            dirsRaw
+                        val currentGalleryRel = remember(stack) {
+                            stack.lastOrNull()?.zipInnerRel
+                                ?.let(ZipAsDirListing::normalizePrefix)
+                                .orEmpty()
                         }
-                        val currentGalleryRel = stack.lastOrNull()?.zipInnerRel
-                            ?.let(ZipAsDirListing::normalizePrefix)
-                            .orEmpty()
-                        val galleries = sections.galleries.sortedForBrowseFolderUi(
+                        val dirsRaw = remember(
+                            sections.directories,
                             browseSortMode,
                             browseSortAscending,
-                            nameOf = { it.name },
-                            dateOf = { it.lastModifiedMs },
-                            sizeOf = { it.size },
-                            virtualOnTop = virtualGalleryOnTop,
-                            isVirtual = { it.virtual },
-                            pinToFront = { it is BrowseEntry.FolderGallery && it.relativeName == currentGalleryRel },
-                        )
-                        val videos = sections.videos
-                            .filterIsInstance<BrowseEntry.VideoFile>()
-                            .sortedForBrowseFolderUi(
+                            virtualGalleryOnTop,
+                        ) {
+                            sections.directories
+                                .filterIsInstance<BrowseEntry.Directory>()
+                                .sortedForBrowseFolderUi(
+                                    browseSortMode,
+                                    browseSortAscending,
+                                    nameOf = { it.name },
+                                    dateOf = { it.lastModifiedMs },
+                                    sizeOf = { it.size },
+                                    virtualOnTop = virtualGalleryOnTop,
+                                    isVirtual = { it.virtual },
+                                )
+                        }
+                        val dirs = remember(dirsRaw, favoritesOnTop, favoriteKeys, pathKey) {
+                            if (favoritesOnTop) {
+                                val (fav, rest) = dirsRaw.partition { isDirFavorite(it) }
+                                fav + rest
+                            } else {
+                                dirsRaw
+                            }
+                        }
+                        val galleries = remember(
+                            sections.galleries,
+                            browseSortMode,
+                            browseSortAscending,
+                            virtualGalleryOnTop,
+                            currentGalleryRel,
+                        ) {
+                            sections.galleries.sortedForBrowseFolderUi(
                                 browseSortMode,
                                 browseSortAscending,
                                 nameOf = { it.name },
@@ -3106,23 +3116,55 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                 sizeOf = { it.size },
                                 virtualOnTop = virtualGalleryOnTop,
                                 isVirtual = { it.virtual },
+                                pinToFront = { it is BrowseEntry.FolderGallery && it.relativeName == currentGalleryRel },
                             )
-                        val documents = sections.documents.sortedForBrowseFolderUi(
+                        }
+                        val videos = remember(
+                            sections.videos,
                             browseSortMode,
                             browseSortAscending,
-                            nameOf = { it.name },
-                            dateOf = { it.lastModifiedMs },
-                            sizeOf = { it.size },
-                        )
-                        val files = sections.files
-                            .filterIsInstance<BrowseEntry.RegularFile>()
-                            .sortedForBrowseFolderUi(
+                            virtualGalleryOnTop,
+                        ) {
+                            sections.videos
+                                .filterIsInstance<BrowseEntry.VideoFile>()
+                                .sortedForBrowseFolderUi(
+                                    browseSortMode,
+                                    browseSortAscending,
+                                    nameOf = { it.name },
+                                    dateOf = { it.lastModifiedMs },
+                                    sizeOf = { it.size },
+                                    virtualOnTop = virtualGalleryOnTop,
+                                    isVirtual = { it.virtual },
+                                )
+                        }
+                        val documents = remember(
+                            sections.documents,
+                            browseSortMode,
+                            browseSortAscending,
+                        ) {
+                            sections.documents.sortedForBrowseFolderUi(
                                 browseSortMode,
                                 browseSortAscending,
                                 nameOf = { it.name },
                                 dateOf = { it.lastModifiedMs },
                                 sizeOf = { it.size },
                             )
+                        }
+                        val files = remember(
+                            sections.files,
+                            browseSortMode,
+                            browseSortAscending,
+                        ) {
+                            sections.files
+                                .filterIsInstance<BrowseEntry.RegularFile>()
+                                .sortedForBrowseFolderUi(
+                                    browseSortMode,
+                                    browseSortAscending,
+                                    nameOf = { it.name },
+                                    dateOf = { it.lastModifiedMs },
+                                    sizeOf = { it.size },
+                                )
+                        }
                         // In-memory only; resets when path/layout key changes. No prefs.
                         val animateItems by Settings.animateItems.collectAsState()
                         val browseRecentOpen by Settings.browseRecentOpen.collectAsState()
@@ -3409,7 +3451,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                         }
                         fun LazyGridScope.searchSection(grid: Boolean) {
                             if (search.submittedKeyword.isEmpty() && !searching) return
-                            item(key = "hdr-search", span = { GridItemSpan(maxLineSpan) }) {
+                            item(
+                                key = "hdr-search",
+                                contentType = { "section-header" },
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
                                 BrowseSearchSectionHeader(
                                     searching = searching,
                                     onClick = { toggleSection(BrowseFolderSection.Search) },
@@ -3417,7 +3463,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                             }
                             if (BrowseFolderSection.Search in collapsedSections) return
                             if (searchHits.isEmpty()) {
-                                item(key = "search-status", span = { GridItemSpan(maxLineSpan) }) {
+                                item(
+                                    key = "search-status",
+                                    contentType = { "search-status" },
+                                    span = { GridItemSpan(maxLineSpan) },
+                                ) {
                                     if (searching) {
                                         Box(
                                             Modifier.fillMaxWidth().padding(24.dp),
@@ -3431,7 +3481,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                 }
                                 return
                             }
-                            items(searchHits, key = { "s-${browseEntryKey(it)}" }) { entry ->
+                            items(
+                                searchHits,
+                                key = { "s-${browseEntryKey(it)}" },
+                                contentType = { "${it::class.simpleName}-${if (grid) "grid" else "list"}" },
+                            ) { entry ->
                                 renderBrowseRow(entry, grid, true, Modifier.thenIf(animateItems) { animateItem() })
                             }
                         }
@@ -3440,7 +3494,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                             if (!browseRecentOpen || recentEntries.isEmpty()) return
                             val sectionCollapsed = BrowseFolderSection.Recent in collapsedSections
                             val previewLimit = browseRecentPreviewLimit(grid, recentGridColumns, recentListColumns)
-                            item(key = "hdr-recent", span = { GridItemSpan(maxLineSpan) }) {
+                            item(
+                                key = "hdr-recent",
+                                contentType = { "section-header" },
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
                                 BrowseSectionHeader(
                                     stringResource(R.string.browse_recent),
                                     section = BrowseFolderSection.Recent,
@@ -3474,7 +3532,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                             } else {
                                 recentEntries.take(previewLimit)
                             }
-                            items(shown, key = { "r-${browseEntryKey(it)}" }) { entry ->
+                            items(
+                                shown,
+                                key = { "r-${browseEntryKey(it)}" },
+                                contentType = { "${it::class.simpleName}-${if (grid) "grid" else "list"}" },
+                            ) { entry ->
                                 renderBrowseRow(entry, grid, false, Modifier.thenIf(animateItems) { animateItem() })
                             }
                         }
@@ -3529,7 +3591,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                     contentPadding = GalleryGridDefaults.listVerticalContentPadding(),
                                 ) {
                                     searchSection(grid = false)
-                                    items(photoGridImages, key = { "pg-${it.path}" }) { file ->
+                                    items(
+                                        photoGridImages,
+                                        key = { "pg-${it.path}" },
+                                        contentType = { "photo-grid-item" },
+                                    ) { file ->
                                         BrowseFileRow(
                                             modifier = Modifier.thenIf(animateItems) { animateItem() }.hiddenBadge(file.isHidden, grid = false),
                                             name = file.name,
@@ -3588,7 +3654,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                 verticalArrangement = gridSpacing,
                             ) {
                                 searchSection(grid = true)
-                                itemsIndexed(photoGridImages, key = { _, file -> "pg-${file.path}" }) { index, file ->
+                                itemsIndexed(
+                                    photoGridImages,
+                                    key = { _, file -> "pg-${file.path}" },
+                                    contentType = { _, _ -> "photo-grid-item" },
+                                ) { index, file ->
                                     BrowsePhotoGridImageItem(
                                         modifier = Modifier.thenIf(animateItems) { animateItem() }.hiddenBadge(file.isHidden, grid = true),
                                         name = file.name,
@@ -3625,6 +3695,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                 if (visibleFiles.isNotEmpty()) {
                                     item(
                                         key = "hdr-files",
+                                        contentType = { "section-header" },
                                         span = { GridItemSpan(maxLineSpan) },
                                     ) {
                                         BrowseSectionHeader(
@@ -3635,7 +3706,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                         )
                                     }
                                     if (BrowseFolderSection.Files !in collapsedSections) {
-                                        items(visibleFiles, key = { "f-${it.path}" }) { file ->
+                                        items(
+                                            visibleFiles,
+                                            key = { "f-${it.path}" },
+                                            contentType = { if (isImageFileName(it.name)) "photo-file-grid" else "regular-file-grid" },
+                                        ) { file ->
                                             val isImage = isImageFileName(file.name)
                                             if (isImage) {
                                                 BrowsePhotoGridImageItem(
@@ -3684,6 +3759,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                     if (visibleFiles.isNotEmpty()) {
                                         item(
                                             key = "hdr-files",
+                                            contentType = { "section-header" },
                                             span = { GridItemSpan(maxLineSpan) },
                                         ) {
                                             BrowseSectionHeader(
@@ -3693,7 +3769,11 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                             )
                                         }
                                         if (BrowseFolderSection.Files !in collapsedSections) {
-                                            items(visibleFiles, key = { "f-${it.path}" }) { file ->
+                                            items(
+                                                visibleFiles,
+                                                key = { "f-${it.path}" },
+                                                contentType = { if (isImageFileName(it.name)) "photo-file-list" else "regular-file-list" },
+                                            ) { file ->
                                                 val isImage = isImageFileName(file.name)
                                                 BrowseFileRow(
                                                     modifier = Modifier.thenIf(animateItems) { animateItem() }.hiddenBadge(file.isHidden, grid = false),

@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.AttributeSet
@@ -103,6 +104,18 @@ class SeekPlayerView @JvmOverloads constructor(
     private var lastSeekMs = C.TIME_UNSET
     private var previewPlayer: ExoPlayer? = null
     private var previousSeekParameters: SeekParameters? = null
+    private var pendingPreviewSeekMs = C.TIME_UNSET
+    private var lastPreviewSeekUptimeMs = 0L
+    private var networkPreviewSeekScheduled = false
+    private val networkPreviewSeekRunnable = Runnable {
+        networkPreviewSeekScheduled = false
+        val current = previewPlayer ?: return@Runnable
+        val target = pendingPreviewSeekMs
+        if (target == C.TIME_UNSET) return@Runnable
+        pendingPreviewSeekMs = C.TIME_UNSET
+        dispatchPreviewSeek(current, target)
+        lastPreviewSeekUptimeMs = SystemClock.uptimeMillis()
+    }
     private var controllerGesture = false
     private var shownOnThisTap = false
     private var canStartDrag = false
@@ -1229,13 +1242,44 @@ class SeekPlayerView @JvmOverloads constructor(
         current.setScrubbingModeEnabled(true)
     }
 
+    private fun isNetworkMedia(player: ExoPlayer): Boolean {
+        val scheme = player.currentMediaItem?.localConfiguration?.uri?.scheme?.lowercase() ?: return false
+        return scheme == StreamDocDataSource.URI_SCHEME || scheme == "http" || scheme == "https"
+    }
+
+    private fun dispatchPreviewSeek(player: ExoPlayer, targetMs: Long) {
+        // Leave seeking to the end of the video to the final seek on release.
+        if (player.duration > 0) player.seekTo(targetMs.coerceIn(0L, player.duration - 1))
+    }
+
     private fun previewSeek(targetMs: Long) {
         val current = previewPlayer ?: return
-        // Leave seeking to the end of the video to the final seek on release.
-        if (current.duration > 0) current.seekTo(targetMs.coerceIn(0L, current.duration - 1))
+        if (!isNetworkMedia(current)) {
+            dispatchPreviewSeek(current, targetMs)
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        val elapsed = now - lastPreviewSeekUptimeMs
+        if (lastPreviewSeekUptimeMs == 0L || elapsed >= NETWORK_PREVIEW_SEEK_THROTTLE_MS) {
+            removeCallbacks(networkPreviewSeekRunnable)
+            networkPreviewSeekScheduled = false
+            pendingPreviewSeekMs = C.TIME_UNSET
+            dispatchPreviewSeek(current, targetMs)
+            lastPreviewSeekUptimeMs = now
+        } else {
+            pendingPreviewSeekMs = targetMs
+            if (!networkPreviewSeekScheduled) {
+                networkPreviewSeekScheduled = true
+                postDelayed(networkPreviewSeekRunnable, NETWORK_PREVIEW_SEEK_THROTTLE_MS - elapsed)
+            }
+        }
     }
 
     private fun endSeekPreview() {
+        removeCallbacks(networkPreviewSeekRunnable)
+        networkPreviewSeekScheduled = false
+        pendingPreviewSeekMs = C.TIME_UNSET
+        lastPreviewSeekUptimeMs = 0L
         val current = previewPlayer ?: return
         previewPlayer = null
         current.setSeekParameters(previousSeekParameters)
@@ -1247,6 +1291,7 @@ class SeekPlayerView @JvmOverloads constructor(
     companion object {
         private const val FADE_MS = 120L
         private const val LEVEL_OVERLAY_FADE_MS = 100L
+        private const val NETWORK_PREVIEW_SEEK_THROTTLE_MS = 90L
     }
 }
 
