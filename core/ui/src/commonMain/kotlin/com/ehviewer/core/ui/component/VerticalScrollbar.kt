@@ -30,33 +30,7 @@ fun VerticalScrollbar(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues.Zero,
     reverseLayout: Boolean = false,
-) {
-    val isScrolling by rememberUpdatedState(isScrollInProgress)
-    val interactionSource = remember { MutableInteractionSource() }
-    val isDragged by interactionSource.collectIsDraggedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val scrollbarAlpha = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { isDragged || isHovered || isScrolling }.collectLatest {
-            if (it) {
-                scrollbarAlpha.animateTo(1f, FadeInAnimationSpec)
-            } else {
-                scrollbarAlpha.animateTo(0f, FadeOutAnimationSpec)
-            }
-        }
-    }
-    VerticalScrollbar(
-        adapter = adapter,
-        modifier = modifier
-            .padding(
-                top = contentPadding.calculateTopPadding(),
-                bottom = contentPadding.calculateBottomPadding(),
-            )
-            .graphicsLayer { alpha = scrollbarAlpha.value },
-        reverseLayout = reverseLayout,
-        interactionSource = interactionSource,
-    )
-}
+) = Unit
 
 fun scrollbarStyle(color: Color) = ScrollbarStyle(
     minimalHeight = ThumbLength,

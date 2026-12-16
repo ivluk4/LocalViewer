@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderDefaults.drawStopIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,7 +42,7 @@ fun ChapterNavigator(
     containerColor: Color,
 ) = CompositionLocalProvider(LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     val windowSizeClass = LocalWindowSizeClass.current
-    val horizontalPadding = if (windowSizeClass.isExpanded) 24.dp else 16.dp
+    val horizontalPadding = if (windowSizeClass.isExpanded) 16.dp else 8.dp
     Row(
         modifier = Modifier
             .padding(horizontal = horizontalPadding)
@@ -68,7 +69,7 @@ fun ChapterNavigator(
         }
         val colors = SliderDefaults.colors()
         Slider(
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp).height(34.dp),
             value = currentPage.toFloat(),
             valueRange = 1f..totalPages.toFloat(),
             steps = sliderSteps,
@@ -79,17 +80,23 @@ fun ChapterNavigator(
                 SliderDefaults.Thumb(
                     interactionSource = interactionSource,
                     colors = colors,
-                    thumbSize = DpSize(4.dp, 20.dp),
+                    thumbSize = DpSize(3.dp, 28.dp),
                 )
             },
             track = { sliderState ->
                 SliderDefaults.Track(
                     sliderState = sliderState,
-                    modifier = Modifier.height(6.dp),
+                    modifier = Modifier.height(10.dp),
                     trackCornerSize = Dp.Unspecified,
                     colors = colors,
                     thumbTrackGapSize = 4.dp,
-                    drawTick = { _, _ -> },
+                    drawTick = if (sliderSteps < maxTickCount) {
+                        { offset, color ->
+                            drawStopIndicator(offset = offset, color = color, size = 2.5.dp)
+                        }
+                    } else {
+                        { _, _ -> }
+                    },
                 )
             },
         )
