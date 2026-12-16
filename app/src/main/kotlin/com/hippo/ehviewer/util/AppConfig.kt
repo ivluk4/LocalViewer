@@ -68,7 +68,9 @@ object AppConfig {
         return channelOk && abiOk
     }
 
-    val commitTime = BuildConfig.COMMIT_TIME.toString()
+    val commitTime: String = java.time.Instant.ofEpochSecond(BuildConfig.COMMIT_TIME)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"))
 
     /**
      * Cached [Context.getExternalFilesDir]; may still touch disk on first resolve.

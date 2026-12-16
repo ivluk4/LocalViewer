@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.content.res.Configuration
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,12 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -103,7 +98,7 @@ fun BottomReaderBar(
     if (onClickContents != null) {
         ActionButton(
             onClick = onClickContents,
-            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+            imageVector = TablerIcons.MenuBook,
             contentDescription = stringResource(R.string.pdf_reader_contents),
         )
     } else {
@@ -125,7 +120,7 @@ fun BottomReaderBar(
                     Settings.autoRotateMode.value = next.prefValue
                 }
             },
-            imageVector = autoRotate.icon,
+            imageVector = autoRotate.icon(),
             contentDescription = stringResource(autoRotate.stringRes),
         )
     }
@@ -150,7 +145,7 @@ fun BottomReaderBar(
                     Settings.imageScaleType.value = ScaleFitCycle.next(scaleFit.prefValue).prefValue
                 }
             },
-            imageVector = scaleFit.icon,
+            imageVector = scaleFit.icon(),
             contentDescription = stringResource(scaleFit.stringRes),
         )
     }
@@ -164,7 +159,7 @@ fun BottomReaderBar(
                 val webtoonMode by webtoonModePref.collectAsState()
                 ActionButton(
                     onClick = { webtoonModePref.value = (webtoonMode + 1) % 3 },
-                    imageVector = Icons.Outlined.ViewColumn,
+                    imageVector = TablerIcons.ViewColumn,
                     contentDescription = stringResource(R.string.pref_dual_page_landscape),
                 )
             }
@@ -175,7 +170,7 @@ fun BottomReaderBar(
                 val dualPage by dualPagePref.collectAsState()
                 ActionButton(
                     onClick = { dualPagePref.value = !dualPage },
-                    imageVector = Icons.Outlined.ViewColumn,
+                    imageVector = TablerIcons.ViewColumn,
                     contentDescription = stringResource(R.string.pref_dual_page_landscape),
                 )
             }
@@ -185,7 +180,7 @@ fun BottomReaderBar(
         val cover by Settings.landscapeCover.collectAsState { LandscapeCoverCycle.fromPreference(it) }
         ActionButton(
             onClick = { Settings.landscapeCover.value = LandscapeCoverCycle.next(cover.prefValue).prefValue },
-            imageVector = cover.icon,
+            imageVector = cover.icon(),
             contentDescription = stringResource(R.string.pref_landscape_cover) + " " + stringResource(cover.stringRes),
         )
     }
@@ -193,7 +188,7 @@ fun BottomReaderBar(
     if (onClickPhotoGrid != null) {
         ActionButton(
             onClick = onClickPhotoGrid,
-            imageVector = Icons.Default.GridView,
+            imageVector = TablerIcons.GridView,
             contentDescription = stringResource(R.string.browse_menu_photo_grid),
         )
     } else {
@@ -214,7 +209,7 @@ fun BottomReaderBar(
     // 5. Settings
     ActionButton(
         onClick = onClickSettings,
-        imageVector = Icons.Outlined.Settings,
+        imageVector = TablerIcons.Settings,
         contentDescription = stringResource(R.string.action_settings),
     )
 }
@@ -242,7 +237,7 @@ private fun DropdownIconButton(
         if (!useCombinedClickable) {
             ActionButton(
                 onClick = {},
-                imageVector = selectedItem.icon,
+                imageVector = selectedItem.icon(),
                 contentDescription = label,
                 modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
             )
@@ -274,7 +269,7 @@ private fun DropdownIconButton(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = selectedItem.icon,
+                    imageVector = selectedItem.icon(),
                     contentDescription = label,
                     modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                 )
@@ -295,7 +290,7 @@ private fun DropdownIconButton(
                     },
                     leadingIcon = {
                         if (selectedItem == it) {
-                            Icon(imageVector = Icons.Default.Check, contentDescription = null)
+                            Icon(imageVector = TablerIcons.Check, contentDescription = null)
                         }
                     },
                 )

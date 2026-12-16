@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.fadeIn
@@ -22,11 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -138,7 +134,6 @@ import com.hippo.ehviewer.library.withLocalZipCentralDirectory
 import com.hippo.ehviewer.library.withManualHidden
 import com.hippo.ehviewer.shortcuts.FolderHomeShortcut
 import com.hippo.ehviewer.shortcuts.FolderShortcutTarget
-import com.hippo.ehviewer.ui.ExplorerGestureEnabled
 import com.hippo.ehviewer.ui.LocalShowNavShortcutFab
 import com.hippo.ehviewer.ui.OpenFileExternally
 import com.hippo.ehviewer.ui.OpenPdfExternally
@@ -268,7 +263,6 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
         EmptyArchiveRegistry.filterLocalEntries(entries)
     }
     val search = rememberBrowseFolderSearchState()
-    ExplorerGestureEnabled(true)
     val searchFolderKey = stack.lastOrNull()?.path?.let { BrowseSession.localFolderSearchKey(it) }.orEmpty()
     var searchHits by remember(searchFolderKey) {
         mutableStateOf(BrowseSession.peekFolderSearchHits<BrowseEntry>(searchFolderKey))
@@ -438,7 +432,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
     val listMode = rememberEffectiveBrowseLayout(folder = folderId.takeUnless { virtual.isVirtual })
     val useGrid = browseUseGrid(listMode, effectiveContentMode, virtual, squareGridLockedOff)
     val showGalleryPages by Settings.showGalleryPages.collectAsState()
-    val browseFolderThumbs by Settings.browseFolderThumbs.collectAsState()
+    val browseFolderThumbs = false
 
     val scrollLayoutKey = browseScrollLayoutKey(listMode, effectiveContentMode, virtual, squareGridLockedOff)
     val favoriteKeys by Settings.favoriteBrowseSources.collectAsState()
@@ -2220,6 +2214,15 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                     mimeType = mimeTypeForFileName(actualName),
                     playlistPaths = entries
                         .filterIsInstance<BrowseEntry.VideoFile>()
+                        .sortedForBrowseFolderUi(
+                            BrowseSortMode.fromPref(Settings.browseSortMode.value),
+                            Settings.browseSortAscending.value,
+                            nameOf = { it.name },
+                            dateOf = { it.lastModifiedMs },
+                            sizeOf = { it.size },
+                            virtualOnTop = Settings.browseVirtualGalleryOnTop.value,
+                            isVirtual = { it.virtual },
+                        )
                         .map { it.path.toString() },
                 )
             } catch (e: Throwable) {
@@ -2991,7 +2994,7 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                             },
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.library_rescan))
+                            Icon(TablerIcons.Refresh, contentDescription = stringResource(R.string.library_rescan))
                         }
                     },
                     scrollBehavior = scrollBehavior,
@@ -3010,21 +3013,21 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                         fromHistory -> ExtendedFloatingActionButton(
                             onClick = { jumpBackToOrigin() },
                             icon = {
-                                Icon(Icons.Default.History, contentDescription = null)
+                                Icon(TablerIcons.History, contentDescription = null)
                             },
                             text = { Text(stringResource(R.string.back_to_history)) },
                         )
                         fromLibrary || fromSidePanel -> ExtendedFloatingActionButton(
                             onClick = { jumpBackToOrigin() },
                             icon = {
-                                Icon(Icons.AutoMirrored.Filled.LibraryBooks, contentDescription = null)
+                                Icon(TablerIcons.LibraryBooks, contentDescription = null)
                             },
                             text = { Text(stringResource(R.string.back_to_library)) },
                         )
                         else -> ExtendedFloatingActionButton(
                             onClick = { jumpBackToOrigin() },
                             icon = {
-                                Icon(Icons.Default.Explore, contentDescription = null)
+                                Icon(TablerIcons.Explore, contentDescription = null)
                             },
                             text = { Text(stringResource(R.string.back_to_browse)) },
                         )
@@ -3270,8 +3273,8 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                         onClick = { enterDir(entry, fromSearch = fromSearch) },
                                         onLongClick = { openLocalFolderInNewTab(entry.name, entry.path, entry.relativeName, switchTo = true) },
                                         showFavoriteStar = isDirFavorite(entry),
-                                        cover = entry.coverPath?.let { directoryBrowseCover(it) },
-                                        showFolderThumb = browseFolderThumbs,
+                                        cover = null,
+                                        showFolderThumb = false,
                                         overflow = dirOverflow(entry),
                                     )
                                 } else {
@@ -3280,8 +3283,8 @@ fun AnimatedVisibilityScope.FolderBrowserScreen(
                                         name = entry.name,
                                         onClick = { enterDir(entry, fromSearch = fromSearch) },
                                         onLongClick = { openLocalFolderInNewTab(entry.name, entry.path, entry.relativeName, switchTo = true) },
-                                        cover = entry.coverPath?.let { directoryBrowseCover(it) },
-                                        showFolderThumb = browseFolderThumbs,
+                                        cover = null,
+                                        showFolderThumb = false,
                                         lastModifiedMs = entry.lastModifiedMs,
                                         sizeBytes = entry.size,
                                         typeLabel = browseZipAsDirTypeLabel(

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
@@ -15,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,7 +84,7 @@ fun BoxScope.ReaderAppBars(
             navigationIcon = {
                 IconButton(onClick = onNavigateUp, shapes = IconButtonDefaults.shapes()) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = TablerIcons.ArrowBack,
                         contentDescription = null,
                     )
                 }

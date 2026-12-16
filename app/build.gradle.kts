@@ -59,18 +59,19 @@ android {
 
     val repoName = providers.exec {
         commandLine = "git remote get-url origin".split(' ')
-    }.standardOutput.asText.get().trim().removePrefix("https://github.com/").removePrefix("git@github.com:")
+    }.standardOutput.asText.get().trim()
+        .replace(Regex("^(?:https://github\\.com/|git@[^:]+:)"), "")
         .removeSuffix(".git")
 
     val snapshot = !hasProperty("release")
 
     defaultConfig {
         applicationId = "moe.tarsin.localviewer"
-        versionCode = 38
+        versionCode = 1
         versionName = if (snapshot) {
-            "1.14.17-SNAPSHOT"
+            "1.0.0-SNAPSHOT"
         } else {
-            "1.14.17"
+            "1.0.0"
         }
         buildConfigField("boolean", "SNAPSHOT", "$snapshot")
         buildConfigField("boolean", "JXL_ENCODER_ENABLED", "$jxlEncoderEnabled")

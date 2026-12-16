@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.settings
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.content.ActivityNotFoundException
 import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -17,14 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -294,7 +287,7 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    Icons.Default.ContentCopy,
+                                    TablerIcons.ContentCopy,
                                     contentDescription = stringResource(R.string.network_duplicate_smb),
                                 )
                             }
@@ -303,7 +296,7 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    Icons.Default.Edit,
+                                    TablerIcons.Edit,
                                     contentDescription = stringResource(R.string.network_edit_smb),
                                 )
                             }
@@ -312,7 +305,7 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    Icons.Default.Delete,
+                                    TablerIcons.Delete,
                                     contentDescription = stringResource(R.string.library_remove_root),
                                 )
                             }
@@ -351,8 +344,8 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    Icons.Default.ContentCopy,
-                                    contentDescription = stringResource(R.string.network_duplicate_smb),
+                                    TablerIcons.ContentCopy,
+                                    contentDescription = stringResource(R.string.network_duplicate_webdav),
                                 )
                             }
                             IconButton(
@@ -360,7 +353,7 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    Icons.Default.Edit,
+                                    TablerIcons.Edit,
                                     contentDescription = stringResource(R.string.webdav_edit),
                                 )
                             }
@@ -369,7 +362,7 @@ fun AnimatedVisibilityScope.LibrarySettingsScreen(navigator: DestinationsNavigat
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    Icons.Default.Delete,
+                                    TablerIcons.Delete,
                                     contentDescription = stringResource(R.string.library_remove_root),
                                 )
                             }
@@ -551,7 +544,7 @@ private fun LocalRootTrailingActions(
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
-                imageVector = if (mediaMode) Icons.Default.PhotoLibrary else Icons.Default.Inventory2,
+                imageVector = if (mediaMode) TablerIcons.PhotoLibrary else TablerIcons.Inventory2,
                 contentDescription = stringResource(
                     if (mediaMode) {
                         R.string.source_access_mode_media
@@ -566,7 +559,7 @@ private fun LocalRootTrailingActions(
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
-                Icons.Default.Delete,
+                TablerIcons.Delete,
                 contentDescription = stringResource(R.string.library_remove_root),
             )
         }
@@ -584,7 +577,7 @@ private fun AddSourceRow(title: String, onClick: () -> Unit) {
         },
         leadingContent = {
             Icon(
-                Icons.Default.Add,
+                TablerIcons.Add,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
             )

@@ -1,13 +1,11 @@
 package eu.kanade.tachiyomi.ui.reader.setting
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CropLandscape
-import androidx.compose.material.icons.filled.FilterNone
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.ehviewer.core.i18n.R
 import com.hippo.ehviewer.Settings
+import com.hippo.ehviewer.ui.icons.TablerIcons
 
 /**
  * Dual-page landscape cover, same values as [Settings.landscapeCover].
@@ -17,12 +15,18 @@ import com.hippo.ehviewer.Settings
 enum class LandscapeCoverCycle(
     override val prefValue: Int,
     override val stringRes: Int,
-    override val icon: ImageVector,
 ) : PreferenceType {
-    AUTO(Settings.LANDSCAPE_COVER_AUTO, R.string.pref_landscape_cover_auto, Icons.Filled.AutoAwesome),
-    ON(Settings.LANDSCAPE_COVER_ON, R.string.pref_landscape_cover_on, Icons.Filled.CropLandscape),
-    OFF(Settings.LANDSCAPE_COVER_OFF, R.string.pref_landscape_cover_off, Icons.Filled.FilterNone),
+    AUTO(Settings.LANDSCAPE_COVER_AUTO, R.string.pref_landscape_cover_auto),
+    ON(Settings.LANDSCAPE_COVER_ON, R.string.pref_landscape_cover_on),
+    OFF(Settings.LANDSCAPE_COVER_OFF, R.string.pref_landscape_cover_off),
     ;
+
+    @Composable
+    override fun icon(): ImageVector = when (this) {
+        AUTO -> TablerIcons.AutoAwesome
+        ON -> TablerIcons.CropLandscape
+        OFF -> TablerIcons.FilterNone
+    }
 
     companion object {
         fun fromPreference(preference: Int): LandscapeCoverCycle = entries.find { it.prefValue == preference } ?: OFF

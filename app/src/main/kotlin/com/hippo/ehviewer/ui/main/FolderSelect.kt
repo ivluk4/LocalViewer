@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.main
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.content.Context
 import android.view.WindowManager
 import android.widget.Toast
@@ -23,12 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -81,7 +76,6 @@ import com.hippo.ehviewer.image.hdr.visibleForSources
 import com.hippo.ehviewer.library.ExplorerWindows
 import com.hippo.ehviewer.provider.StreamKeepAlivePolicy
 import com.hippo.ehviewer.ui.LocalSnackBarHostState
-import com.hippo.ehviewer.ui.screen.LocalExplorerPanel
 import com.hippo.ehviewer.ui.theme.snackbarActionButtonColors
 import com.hippo.ehviewer.ui.theme.snackbarContainerColor
 import com.hippo.ehviewer.ui.theme.snackbarDismissButtonColors
@@ -1411,12 +1405,12 @@ private fun TasksPanel(tablet: Boolean, onOpenFolder: (FolderPlace) -> Boolean) 
                             TaskPathRow(
                                 title = pick.title,
                                 subtitle = pick.listLine?.let { browseListSupportingLine(it) }.orEmpty(),
-                                icon = if (pick.isFolder) Icons.Default.Folder else Icons.Default.Description,
+                                icon = if (pick.isFolder) TablerIcons.Folder else TablerIcons.Description,
                                 tablet = tablet,
                                 trailing = {
                                     TaskRowAction(
                                         onClick = { FolderSelectHost.removeShownPick(pick.key) },
-                                        icon = Icons.Default.Close,
+                                        icon = TablerIcons.Close,
                                         contentDescription = stringResource(R.string.browse_remove),
                                         tablet = tablet,
                                     )
@@ -1436,7 +1430,7 @@ private fun TasksPanel(tablet: Boolean, onOpenFolder: (FolderPlace) -> Boolean) 
                             TaskPathRow(
                                 title = job.title,
                                 subtitle = taskJobSummary(job),
-                                icon = if (job.isFolder) Icons.Default.Folder else Icons.Default.Description,
+                                icon = if (job.isFolder) TablerIcons.Folder else TablerIcons.Description,
                                 tablet = tablet,
                                 trailing = {
                                     if (!running) {
@@ -1445,7 +1439,7 @@ private fun TasksPanel(tablet: Boolean, onOpenFolder: (FolderPlace) -> Boolean) 
                                                 task.removePending(job.id)
                                                 if (task.queued && task.jobs.isEmpty()) FolderSelectHost.cancelQueuedSingles(task)
                                             },
-                                            icon = Icons.Default.Close,
+                                            icon = TablerIcons.Close,
                                             contentDescription = stringResource(R.string.browse_remove),
                                             tablet = tablet,
                                         )
@@ -1462,7 +1456,7 @@ private fun TasksPanel(tablet: Boolean, onOpenFolder: (FolderPlace) -> Boolean) 
                             TaskPathRow(
                                 title = job.title,
                                 subtitle = taskJobSummary(job),
-                                icon = if (job.isFolder) Icons.Default.Folder else Icons.Default.Description,
+                                icon = if (job.isFolder) TablerIcons.Folder else TablerIcons.Description,
                                 tablet = tablet,
                                 trailing = {},
                             )
@@ -1624,7 +1618,6 @@ private fun SelectionOverflowControl(
     onOpenFolder: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val explorer = LocalExplorerPanel.current
     val snackbar = LocalSnackBarHostState.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
@@ -1638,7 +1631,6 @@ private fun SelectionOverflowControl(
     val shareable = picks.count { it.shareHttp != null }
     val convertible = picks.count { it.convertStill != null }
     val savable = picks.count { it.saveInto != null }
-    val uploadable = picks.count { it.uploadSource != null }
     val canSelectAll = selectionActions &&
         folderKey != null &&
         FolderSelectHost.current?.folderKey == folderKey
@@ -1657,7 +1649,7 @@ private fun SelectionOverflowControl(
             }
         } else {
             Icon(
-                Icons.Default.MoreVert,
+                TablerIcons.MoreVert,
                 contentDescription = stringResource(R.string.browse_item_more),
                 modifier = Modifier
                     .padding(8.dp)
@@ -1730,7 +1722,7 @@ private fun SelectionOverflowControl(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (runInBackground.value) {
-                                Icon(Icons.Default.Check, contentDescription = null)
+                                Icon(TablerIcons.Check, contentDescription = null)
                             }
                         }
                     },
@@ -1744,7 +1736,7 @@ private fun SelectionOverflowControl(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (autoFinish.value) {
-                                Icon(Icons.Default.Check, contentDescription = null)
+                                Icon(TablerIcons.Check, contentDescription = null)
                             }
                         }
                     },
@@ -1758,7 +1750,7 @@ private fun SelectionOverflowControl(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (runInParallel.value) {
-                                Icon(Icons.Default.Check, contentDescription = null)
+                                Icon(TablerIcons.Check, contentDescription = null)
                             }
                         }
                     },
@@ -1771,7 +1763,7 @@ private fun SelectionOverflowControl(
                     text = { Text(stringResource(R.string.browse_ask_for_dest)) },
                     trailingIcon = {
                         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            if (askWhereToSave.value) Icon(Icons.Default.Check, contentDescription = null)
+                            if (askWhereToSave.value) Icon(TablerIcons.Check, contentDescription = null)
                         }
                     },
                     onClick = {

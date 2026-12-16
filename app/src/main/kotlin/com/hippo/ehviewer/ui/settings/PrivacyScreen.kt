@@ -30,7 +30,6 @@ import com.hippo.ehviewer.asMutableState
 import com.hippo.ehviewer.library.BrowseModePersist
 import com.hippo.ehviewer.library.NetworkFolderIndexCache
 import com.hippo.ehviewer.ui.Screen
-import com.hippo.ehviewer.ui.isAuthenticationSupported
 import com.hippo.ehviewer.ui.main.HttpShare
 import com.hippo.ehviewer.ui.main.NavigationIcon
 import com.hippo.ehviewer.ui.screen.adaptiveTopAppBarColors
@@ -64,27 +63,6 @@ fun AnimatedVisibilityScope.PrivacyScreen(navigator: DestinationsNavigator) = Sc
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState()),
         ) {
-            val security = Settings.security.asMutableState()
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_privacy_require_unlock),
-                state = security,
-                enabled = isAuthenticationSupported(),
-            )
-            AnimatedVisibility(visible = security.value) {
-                val securityDelay = Settings.securityDelay.asMutableState()
-                val summary = if (securityDelay.value == 0) {
-                    stringResource(id = R.string.settings_privacy_require_unlock_delay_summary_immediately)
-                } else {
-                    stringResource(id = R.string.settings_privacy_require_unlock_delay_summary, securityDelay.value)
-                }
-                IntSliderPreference(
-                    maxValue = 30,
-                    title = stringResource(id = R.string.settings_privacy_require_unlock_delay),
-                    summary = summary,
-                    state = securityDelay,
-                    enabled = isAuthenticationSupported(),
-                )
-            }
             SwitchPreference(
                 title = stringResource(id = R.string.settings_privacy_secure),
                 state = Settings.enabledSecurity.asMutableState(),

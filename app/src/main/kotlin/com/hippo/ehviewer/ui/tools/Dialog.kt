@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.tools
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.MutatorMutex
@@ -26,12 +27,6 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.NewLabel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
@@ -228,7 +223,7 @@ suspend fun awaitSelectTags(): List<String> = dialog { cont ->
                             label = { Text(text = text, overflow = TextOverflow.Ellipsis, maxLines = 1) },
                             trailingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
+                                    imageVector = TablerIcons.Close,
                                     contentDescription = null,
                                     modifier = Modifier.clickable { selected -= text },
                                 )
@@ -257,7 +252,7 @@ suspend fun awaitSelectTags(): List<String> = dialog { cont ->
                                 shapes = IconButtonDefaults.shapes(),
                                 content = {
                                     Icon(
-                                        imageVector = Icons.Default.Add,
+                                        imageVector = TablerIcons.Add,
                                         contentDescription = null,
                                     )
                                 },
@@ -307,7 +302,7 @@ suspend fun awaitSelectTags(): List<String> = dialog { cont ->
                 }
             }
         },
-        idleIcon = Icons.Default.NewLabel,
+        idleIcon = TablerIcons.NewLabel,
     )
 }
 
@@ -354,7 +349,7 @@ suspend fun awaitInputText(
                 label = hint?.let { { Text(text = it) } },
                 trailingIcon = error.ifNotNullThen {
                     Icon(
-                        imageVector = Icons.Filled.Info,
+                        imageVector = TablerIcons.InfoFilled,
                         contentDescription = null,
                     )
                 },
@@ -414,7 +409,7 @@ suspend fun awaitInputTextWithCheckBox(
                     },
                     trailingIcon = error.ifNotNullThen {
                         Icon(
-                            imageVector = Icons.Filled.Info,
+                            imageVector = TablerIcons.InfoFilled,
                             contentDescription = null,
                         )
                     },
@@ -713,7 +708,7 @@ suspend fun awaitSelectItemWithIconAndTextField(
                 trailingIcon = {
                     if (note.text.isNotEmpty()) {
                         IconButton(onClick = { note.clearText() }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(imageVector = Icons.Default.Close, contentDescription = null)
+                            Icon(imageVector = TablerIcons.Close, contentDescription = null)
                         }
                     }
                 },
@@ -762,7 +757,7 @@ private fun CheckableItem(text: String, checked: Boolean, modifier: Modifier = M
         },
         modifier = modifier,
         trailingContent = checked.ifTrueThen {
-            Icon(imageVector = Icons.Default.Check, contentDescription = null, tint = checkedColor)
+            Icon(imageVector = TablerIcons.Check, contentDescription = null, tint = checkedColor)
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )

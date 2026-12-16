@@ -57,9 +57,6 @@ import com.hippo.ehviewer.util.AppConfig
 import com.hippo.ehviewer.util.CrashHandler
 import com.hippo.ehviewer.util.ReadableTime
 import com.hippo.ehviewer.util.displayPath
-import com.hippo.ehviewer.util.getAppLanguage
-import com.hippo.ehviewer.util.getLanguages
-import com.hippo.ehviewer.util.setAppLanguage
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -279,23 +276,11 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 entryValueRes = com.hippo.ehviewer.R.array.read_cache_size_entry_values,
                 state = Settings.readCacheSize.asMutableState(),
             )
-            var currentLanguage by remember { mutableStateOf(getAppLanguage()) }
-            val languages = remember { getLanguages() }
-            DropdownListPreference(
-                value = currentLanguage,
-                onValueChange = {
-                    setAppLanguage(it)
-                    currentLanguage = it
-                },
-                items = languages,
-                title = { Text(stringResource(id = R.string.settings_advanced_app_language_title)) },
-                summary = { Text(languages[currentLanguage].orEmpty()) },
-            )
             if (isCronetAvailable) {
                 val enableCronet = Settings.enableCronet.asMutableState()
                 if (BuildConfig.DEBUG || !enableCronet.value) {
                     SwitchPreference(
-                        title = "Enable Cronet",
+                        title = stringResource(id = R.string.settings_advanced_enable_cronet),
                         state = enableCronet,
                     )
                 }
@@ -337,10 +322,6 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
             SwitchPreference(
                 title = stringResource(id = R.string.settings_advanced_webdav_insecure_tls),
                 state = Settings.webDavInsecureTls.asMutableState(),
-            )
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_advanced_task_foreground_service),
-                state = Settings.browseTaskForegroundService.asMutableState(),
             )
             IntSliderPreference(
                 maxValue = 16384,
@@ -400,27 +381,8 @@ fun AnimatedVisibilityScope.AdvancedScreen(navigator: DestinationsNavigator) = S
                 launch {
                     Settings.resetToDefaults()
                     launchSnackbar(settingsReset)
-                    setAppLanguage("system")
                 }
             }
         }
-    }
-}
-
-context(ctx: Context)
-private fun openByDefaultSettings() = with(ctx) {
-    try {
-        @SuppressLint("InlinedApi")
-        val intent = Intent(
-            ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
-            "package:$packageName".toUri(),
-        )
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        val intent = Intent(
-            ACTION_APPLICATION_DETAILS_SETTINGS,
-            "package:$packageName".toUri(),
-        )
-        startActivity(intent)
     }
 }

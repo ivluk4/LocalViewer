@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.main
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -24,15 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -544,19 +536,9 @@ fun BrowseCover.folderVideoThumbSource(knownSizeBytes: Long = 0L): VideoThumbnai
     else -> null
 }
 
-/**
- * Folder-thumb paint cover. Listing may still store a video path; when
- * [Settings.videoFolderCover] is off, treat that cover as absent so
- * [BrowseVideoThumbnail] / [BrowseCoverThumb] effects do not start.
- */
+/** Folder-thumb paint cover is disabled so folders always display their folder icon. */
 @Composable
-fun BrowseCover?.folderThumbDisplayCover(): BrowseCover? {
-    val videoFolderCover by Settings.videoFolderCover.collectAsState()
-    val cover = this ?: return null
-    return remember(cover, videoFolderCover) {
-        if (!videoFolderCover && cover.folderVideoThumbSource() != null) null else cover
-    }
-}
+fun BrowseCover?.folderThumbDisplayCover(): BrowseCover? = null
 
 /** Stable identity for [ReaderPageThumb] (reader photo-grid thumbs written after decode). */
 fun browseCoverThumbIdentity(cover: BrowseCover?): String? = when (cover) {
@@ -608,7 +590,7 @@ fun BrowseFavoriteTitle(
             ),
         ) {
             Icon(
-                Icons.Default.Star,
+                TablerIcons.Star,
                 contentDescription = starCd,
                 modifier = Modifier.fillMaxSize(),
                 tint = starTint,
@@ -706,7 +688,7 @@ internal fun Modifier.hiddenBadge(hidden: Boolean, grid: Boolean): Modifier {
     val description = stringResource(R.string.browse_menu_hidden_files)
     val described = semantics { stateDescription = description }
     if (Settings.hiddenIndicator.collectAsState().value == Settings.HIDDEN_INDICATOR_OFF) return described
-    val icon = rememberVectorPainter(Icons.Default.VisibilityOff)
+    val icon = rememberVectorPainter(TablerIcons.VisibilityOff)
     val selecting = grid && FolderSelectHost.current?.selecting == true
     return described.drawWithContent {
         drawContent()
@@ -740,7 +722,7 @@ private fun BoxScope.FolderGridSelectionTick(selected: Boolean) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Default.Check,
+                TablerIcons.Check,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onPrimary,
@@ -781,7 +763,7 @@ private fun Modifier.folderSelectClicks(
 private fun BoxScope.FolderFavoriteBadge(favorite: Boolean) {
     if (!favorite) return
     Icon(
-        Icons.Default.Star,
+        TablerIcons.Star,
         contentDescription = null,
         modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp),
         tint = MaterialTheme.colorScheme.primary,
@@ -840,7 +822,7 @@ fun BrowseDirectoryRow(
                     decodeSizePx = CoverThumb.listDecodePx(),
                     retryKey = thumbRetryKey,
                     allowRemoteFetch = allowRemoteFetch,
-                    placeholderIcon = Icons.Default.Folder,
+                    placeholderIcon = TablerIcons.Folder,
                 )
             } else {
                 Box(
@@ -848,7 +830,7 @@ fun BrowseDirectoryRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        Icons.Default.Folder,
+                        TablerIcons.Folder,
                         contentDescription = null,
                         modifier = Modifier.size(BrowseListLeadingIconSize),
                         tint = MaterialTheme.colorScheme.primary,
@@ -979,7 +961,7 @@ fun BrowseArchiveGalleryRow(
                 decodeSizePx = CoverThumb.listDecodePx(),
                 retryKey = thumbRetryKey,
                 allowRemoteFetch = allowRemoteFetch,
-                placeholderIcon = Icons.AutoMirrored.Filled.InsertDriveFile,
+                placeholderIcon = TablerIcons.InsertDriveFile,
                 progressGid = progressGid,
             )
         },
@@ -1214,7 +1196,7 @@ fun BrowseDirectoryGridItem(
                             decodeSizePx = GalleryGridDefaults.gridDecodePx(),
                             retryKey = thumbRetryKey,
                             allowRemoteFetch = allowRemoteFetch,
-                            placeholderIcon = Icons.Default.Folder,
+                            placeholderIcon = TablerIcons.Folder,
                         )
                     }
                 }
@@ -1265,7 +1247,7 @@ fun BrowseDirectoryGridItem(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.Folder,
+                            TablerIcons.Folder,
                             contentDescription = null,
                             modifier = Modifier.size(BrowseGridPlaceholderIconSize),
                             tint = MaterialTheme.colorScheme.primary,
@@ -1383,7 +1365,7 @@ fun BrowsePhotoGridImageItem(
                     retryKey = thumbRetryKey,
                     allowRemoteFetch = allowRemoteFetch,
                     photoGridThumb = true,
-                    placeholderIcon = Icons.Default.PhotoLibrary,
+                    placeholderIcon = TablerIcons.PhotoLibrary,
                 )
             },
         )
@@ -1429,7 +1411,7 @@ fun BrowseArchiveGridItem(
                     decodeSizePx = GalleryGridDefaults.gridDecodePx(),
                     retryKey = thumbRetryKey,
                     allowRemoteFetch = allowRemoteFetch,
-                    placeholderIcon = Icons.AutoMirrored.Filled.InsertDriveFile,
+                    placeholderIcon = TablerIcons.InsertDriveFile,
                 )
                 val archivePages = rememberFolderPageCount(pageCount, cover, name)
                 val archiveProgressGid = rememberArchiveProgressGid(cover)
@@ -1536,7 +1518,7 @@ internal fun BrowseVideoThumbnail(
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         if (loaded == null) {
             Icon(
-                Icons.Default.Movie,
+                TablerIcons.Movie,
                 contentDescription = null,
                 modifier = Modifier.size(iconSize),
                 // Match [BrowseCoverThumb] list placeholder tint.
@@ -1558,9 +1540,10 @@ internal fun BrowseVideoThumbnail(
     }
 }
 
+@Composable
 internal fun browseFileIcon(name: String): ImageVector = when (name.substringAfterLast('.', "").lowercase()) {
-    "apk", "apks", "aab", "xapk", "apkm" -> Icons.Default.Android
-    else -> Icons.AutoMirrored.Filled.InsertDriveFile
+    "apk", "apks", "aab", "xapk", "apkm" -> TablerIcons.Android
+    else -> TablerIcons.InsertDriveFile
 }
 
 @Composable
@@ -1714,7 +1697,7 @@ fun BrowseCoverThumb(
      * (including zip-as-dir members). Thumbs always land in `*_thumb_cache`.
      */
     photoGridThumb: Boolean = false,
-    placeholderIcon: ImageVector = Icons.Default.PhotoLibrary,
+    placeholderIcon: ImageVector = TablerIcons.PhotoLibrary,
     /** Read-progress gid for this cover. 0 = derive from an archive cover, or skip. */
     progressGid: Long = 0L,
     loaded: MutableState<Boolean>? = null,

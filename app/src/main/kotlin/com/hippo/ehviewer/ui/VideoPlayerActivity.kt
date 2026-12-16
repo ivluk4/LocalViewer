@@ -402,7 +402,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         playerAudioMode = Settings.media3AudioDownmixing.value
         updatePlaybackOptionButtons()
         rotateWithVideo = Settings.videoRotateWithVideo.value
-        playerView?.playlistSwipeMinutes = Settings.videoScrollToNext.value
+        playerView?.playlistSwipeMinutes = 0
         playerView?.swapLevelGestures = Settings.media3SwapLevelGestures.value
         playerView?.onPlaylistScroll = { delta -> moveInPlaylist(delta) }
         playerView?.onTwoFingerTap = ::togglePlayback

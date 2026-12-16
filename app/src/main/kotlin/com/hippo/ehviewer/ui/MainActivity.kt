@@ -53,11 +53,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -97,6 +92,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -164,10 +160,6 @@ import com.hippo.ehviewer.ui.main.isUploadShare
 import com.hippo.ehviewer.ui.main.sharedUploadFiles
 import com.hippo.ehviewer.ui.navToReader
 import com.hippo.ehviewer.ui.reader.PendingReaderOpen
-import com.hippo.ehviewer.ui.screen.ExplorerPanelActions
-import com.hippo.ehviewer.ui.screen.ExplorerSidePanelHost
-import com.hippo.ehviewer.ui.screen.LocalExplorerPanel
-import com.hippo.ehviewer.ui.screen.openSelectionPlace
 import com.hippo.ehviewer.ui.settings.showNewVersion
 import com.hippo.ehviewer.ui.theme.ThemeSelectorDialog
 import com.hippo.ehviewer.ui.theme.snackbarActionContentColor
@@ -211,8 +203,8 @@ private data class MainNavItem(
     val destination: DestinationSpec,
     val direction: Direction,
     val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
+    val selectedIconRes: Int,
+    val unselectedIconRes: Int,
 )
 
 /** Primary main-nav destinations (order = bar/rail order). */
@@ -221,15 +213,15 @@ private val mainNavItems = listOf(
         BrowseScreenDestination,
         BrowseScreenDestination,
         R.string.browse,
-        Icons.Filled.Explore,
-        Icons.Outlined.Explore,
+        com.hippo.ehviewer.R.drawable.ic_tabler_explore_filled,
+        com.hippo.ehviewer.R.drawable.ic_tabler_explore,
     ),
     MainNavItem(
         SettingsScreenDestination,
         SettingsScreenDestination,
         R.string.settings,
-        Icons.Filled.Settings,
-        Icons.Outlined.Settings,
+        com.hippo.ehviewer.R.drawable.ic_tabler_settings_filled,
+        com.hippo.ehviewer.R.drawable.ic_tabler_settings,
     ),
 )
 
@@ -411,7 +403,9 @@ private fun MainNavDestinationIcon(
 ) {
     val haptic = LocalHapticFeedback.current
     Icon(
-        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+        imageVector = ImageVector.vectorResource(
+            if (selected) item.selectedIconRes else item.unselectedIconRes,
+        ),
         contentDescription = null,
         modifier = if (onLongClick != null) {
             // Observe the press without consuming so short taps stay on the
@@ -486,7 +480,6 @@ class MainActivity : AppCompatActivity() {
             val scope = rememberCoroutineScope()
             val navController = rememberNavController()
             val navigator = navController.rememberDestinationsNavigator()
-            val explorerPanel = remember { ExplorerPanelActions() }
 
             val hasNetwork = remember { connectivityManager.activeNetwork != null }
             if (!AppConfig.isBenchmark) {
@@ -518,9 +511,6 @@ class MainActivity : AppCompatActivity() {
                     with(this@MainActivity) { ensureLocalNetworkPermission() }
                 }
             }
-            if (isAuthenticationSupported()) {
-                SecurityScreen(onError = { moveTaskToBack(true) }, modifier = Modifier.zIndex(1f))
-            }
 
             val cannotParse = stringResource(R.string.error_cannot_parse_the_url)
             LaunchedEffect(Unit) {
@@ -541,7 +531,6 @@ class MainActivity : AppCompatActivity() {
                             } else {
                                 val job = UploadTransfers.prepare(files) ?: return@collect
                                 UploadTransfers.chooseDestination(job)
-                                explorerPanel.open()
                             }
                         } catch (error: Exception) {
                             if (error is kotlinx.coroutines.CancellationException) throw error
@@ -653,7 +642,6 @@ class MainActivity : AppCompatActivity() {
                 else -> false
             }
             val drawerHandle = remember { mutableStateListOf<Long>() }
-            val explorerGesture = remember { mutableStateListOf<Long>() }
             var snackbarFabPadding by remember { mutableStateOf(0.dp) }
             val drawerEnabled = drawerHandle.isNotEmpty()
             val density = LocalDensity.current
@@ -687,7 +675,6 @@ class MainActivity : AppCompatActivity() {
                     val window = NavTabWindows.window(tab)
                     if (savedId != null && window == null) NavTabWindows.clear(tab)
                     if (window != null) {
-                        explorerPanel.close()
                         val showingSaved = isFolderNavDestination(currentDestination) &&
                             ExplorerWindows.activeId == window.id
                         if (showingSaved) {
@@ -698,17 +685,9 @@ class MainActivity : AppCompatActivity() {
                         }
                         return
                     }
-                    if (item.direction == BrowseScreenDestination &&
-                        currentDestination == BrowseScreenDestination
-                    ) {
-                        explorerPanel.toggle()
-                        return
-                    }
-                    explorerPanel.close()
                     showTabRoot(navigator, item.direction)
                     return
                 }
-                explorerPanel.close()
                 if (selectedTab == item.direction) {
                     navigator.popBackStack(item.direction, inclusive = false)
                     return
@@ -728,29 +707,17 @@ class MainActivity : AppCompatActivity() {
             }
             CompositionLocalProvider(
                 LocalTabReselectActions provides tabReselectActions,
-                LocalExplorerPanel provides explorerPanel,
                 LocalNavDrawerState provides navDrawerState,
                 LocalSideSheetState provides sideSheetState,
                 LocalDrawerHandle provides drawerHandle,
-                LocalExplorerGesture provides explorerGesture,
                 LocalSnackBarHostState provides snackbarState,
                 LocalSnackBarFabPadding provides animateDpAsState(snackbarFabPadding, label = "SnackbarFabPadding"),
                 LocalWindowSizeClass provides windowSizeClass,
                 LocalShowNavShortcutFab provides showNavShortcutFab,
             ) {
-                // Explorer and its docked player can cover the bottom navigation bar.
-                ExplorerSidePanelHost(
-                    gesturesEnabled = explorerGesture.isNotEmpty(),
-                    navigator = navigator,
-                    currentDestination = currentDestination,
-                    browserSourceId = browserSourceId,
-                    activeFromHistory = fromHistoryArg,
-                    activeFromLibrary = fromLibraryArg,
-                    navTab = selectedTab?.let(::navTabOf),
-                ) {
-                    // Do not consume status-bar insets here — each screen TopAppBar already does.
-                    // Only reserve space for the bottom nav so we don't double-pad under the notch/status bar.
-                    Scaffold(
+                // Do not consume status-bar insets here — each screen TopAppBar already does.
+                // Only reserve space for the bottom nav so we don't double-pad under the notch/status bar.
+                Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         snackbarHost = {
                             Column(
@@ -894,7 +861,6 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                    }
                 }
                 ThemeSelectorDialog()
             }
@@ -1056,7 +1022,6 @@ val LocalNavDrawerState = compositionLocalOf<DrawerState> { error("CompositionLo
 
 val LocalDrawerHandle = compositionLocalOf<SnapshotStateList<Long>> { error("CompositionLocal LocalDrawerHandle not present!") }
 
-val LocalExplorerGesture = compositionLocalOf<SnapshotStateList<Long>> { error("CompositionLocal LocalExplorerGesture not present!") }
 val LocalSnackBarHostState = compositionLocalOf<SnackbarHostState> { error("CompositionLocal LocalSnackBarHostState not present!") }
 val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope> { error("CompositionLocal LocalSharedTransitionScope not present!") }
 
@@ -1087,17 +1052,104 @@ fun DrawerHandle(enabled: Boolean) {
     }
 }
 
-/** Swipe-left explorer panel. A screen can opt out by passing false. */
-@Composable
-fun ExplorerGestureEnabled(enabled: Boolean) {
-    if (enabled) {
-        val current = currentCompositeKeyHashCode
-        val handle = LocalExplorerGesture.current
-        DisposableEffect(current) {
-            handle.add(current)
-            onDispose {
-                handle.remove(current)
+private fun openSelectionPlace(
+    navigator: DestinationsNavigator,
+    place: com.hippo.ehviewer.ui.main.FolderPlace,
+    currentDestination: Any?,
+    browserSourceId: Long?,
+    activeFromHistory: Boolean,
+    activeFromLibrary: Boolean,
+): Boolean {
+    val existing = ExplorerWindows.windowOnPath(place.kind, place.sourceId, place.relativePath)
+    if (existing != null) {
+        val shown = ExplorerWindows.activate(existing.id) ?: return false
+        showWindow(
+            navigator,
+            ExplorerWindows.active() ?: shown,
+            currentDestination,
+            browserSourceId,
+            activeFromHistory,
+            activeFromLibrary,
+        )
+        return true
+    }
+    with(navigator) {
+        when (place.kind) {
+            ExplorerWindows.Kind.Local -> {
+                val root = place.rootPath ?: return false
+                openLocalBrowseDir(
+                    rootId = place.sourceId,
+                    rootDisplayName = place.rootDisplayName,
+                    rootPath = with(okio.Path.Companion) { root.toPath() },
+                    relativePath = place.relativePath,
+                    preferMediaStore = place.preferMediaStore,
+                )
             }
+            ExplorerWindows.Kind.Smb -> openSmbBrowseDir(place.sourceId, place.relativePath)
+            ExplorerWindows.Kind.WebDav -> openWebDavBrowseDir(place.sourceId, place.relativePath)
+        }
+    }
+    return true
+}
+
+private fun showWindow(
+    navigator: DestinationsNavigator,
+    window: ExplorerWindows.Window,
+    currentDestination: Any?,
+    browserSourceId: Long?,
+    activeFromHistory: Boolean,
+    activeFromLibrary: Boolean,
+) {
+    val same = when (window.kind) {
+        ExplorerWindows.Kind.Local -> currentDestination == FolderBrowserScreenDestination
+        ExplorerWindows.Kind.Smb ->
+            currentDestination == SmbBrowserScreenDestination && browserSourceId == window.sourceId
+        ExplorerWindows.Kind.WebDav ->
+            currentDestination == WebDavBrowserScreenDestination && browserSourceId == window.sourceId
+    }
+    val sameOrigin = window.fromHistory == activeFromHistory &&
+        window.fromLibrary == activeFromLibrary
+    if (same && sameOrigin) return
+    val replace = same && !sameOrigin
+    with(navigator) {
+        val options: com.ramcosta.composedestinations.navigation.DestinationsNavOptionsBuilder.() -> Unit = {
+            when {
+                replace && window.kind == ExplorerWindows.Kind.Local ->
+                    popUpTo(FolderBrowserScreenDestination) { inclusive = true }
+                replace && window.kind == ExplorerWindows.Kind.Smb ->
+                    popUpTo(SmbBrowserScreenDestination) { inclusive = true }
+                replace && window.kind == ExplorerWindows.Kind.WebDav ->
+                    popUpTo(WebDavBrowserScreenDestination) { inclusive = true }
+                else -> popUpTo(BrowseScreenDestination) { saveState = false }
+            }
+            launchSingleTop = true
+        }
+        when (window.kind) {
+            ExplorerWindows.Kind.Local -> navigate(
+                FolderBrowserScreenDestination(
+                    fromHistory = window.fromHistory,
+                    fromLibrary = window.fromLibrary,
+                ),
+                builder = options,
+            )
+            ExplorerWindows.Kind.Smb -> navigate(
+                SmbBrowserScreenDestination(
+                    sourceId = window.sourceId,
+                    initialRelativePath = window.relativePath,
+                    fromHistory = window.fromHistory,
+                    fromLibrary = window.fromLibrary,
+                ),
+                builder = options,
+            )
+            ExplorerWindows.Kind.WebDav -> navigate(
+                WebDavBrowserScreenDestination(
+                    sourceId = window.sourceId,
+                    initialRelativePath = window.relativePath,
+                    fromHistory = window.fromHistory,
+                    fromLibrary = window.fromLibrary,
+                ),
+                builder = options,
+            )
         }
     }
 }

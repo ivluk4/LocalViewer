@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.reader
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,9 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -51,7 +49,7 @@ fun SpinnerChoice(
         Row(modifier = Modifier.weight(0.5f)) {
             Text(text = data.firstNotNullOf { (k, v) -> k.takeIf { v == value } }, modifier = Modifier.weight(1f))
             Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
+                imageVector = TablerIcons.KeyboardArrowDown,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )
@@ -66,7 +64,7 @@ fun SpinnerChoice(
                         modifier = Modifier.width(192.dp),
                         leadingIcon = {
                             if (value == v) {
-                                Icon(imageVector = Icons.Default.Check, contentDescription = null)
+                                Icon(imageVector = TablerIcons.Check, contentDescription = null)
                             }
                         },
                     )
@@ -92,7 +90,7 @@ fun ToggleMenuChoice(
         Text(title, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(selectedValue, modifier = Modifier.weight(1f))
         Box {
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(TablerIcons.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(24.dp))
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 options.forEach { (label, field) ->
                     DropdownMenuItem(
@@ -104,7 +102,7 @@ fun ToggleMenuChoice(
                         },
                         trailingIcon = {
                             Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                if (field.value) Icon(Icons.Default.Check, contentDescription = null)
+                                if (field.value) Icon(TablerIcons.Check, contentDescription = null)
                             }
                         },
                     )

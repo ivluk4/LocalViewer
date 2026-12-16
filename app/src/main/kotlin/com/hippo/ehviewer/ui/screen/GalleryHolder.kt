@@ -1,10 +1,9 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -36,7 +35,7 @@ fun CheckableItem(
         content(src)
         if (checked) {
             Icon(
-                imageVector = Icons.Default.CheckCircle,
+                imageVector = TablerIcons.CheckCircle,
                 contentDescription = null,
                 modifier = Modifier.align(Alignment.TopEnd),
             )

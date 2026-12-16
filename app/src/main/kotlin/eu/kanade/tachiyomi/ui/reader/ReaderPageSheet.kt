@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -12,14 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.FileCopy
-import androidx.compose.material.icons.filled.FileUpload
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +39,6 @@ fun ReaderPageSheetMeta(
     copy: () -> Unit,
     save: () -> Unit,
     saveTo: () -> Unit,
-    uploadTo: (() -> Unit)?,
     convert: ((StillExportTarget) -> Unit)?,
     sourceName: String?,
     showAds: (() -> Unit)?,
@@ -65,7 +57,7 @@ fun ReaderPageSheetMeta(
     }
     Column(modifier = Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         if (pickingConvert && convert != null) {
-            Item(icon = Icons.AutoMirrored.Filled.ArrowBack, text = R.string.convert_back, onClick = { pickingConvert = false }, close = false)
+            Item(icon = TablerIcons.ArrowBack, text = R.string.convert_back, onClick = { pickingConvert = false }, close = false)
             listOf(
                 StillExportTarget.Jpeg to R.string.convert_jpeg,
                 StillExportTarget.JpegHdr to R.string.convert_jpeg_hdr,
@@ -80,19 +72,18 @@ fun ReaderPageSheetMeta(
                 StillExportTarget.AvifHlg to R.string.convert_avif_hlg,
                 StillExportTarget.AvifPq to R.string.convert_avif_pq,
             ).filter { (target, _) -> target.visibleForSources(isHdrExportFileName(sourceName)) }.forEach { (target, label) ->
-                Item(icon = Icons.Default.Save, text = label, onClick = { convert(target) })
+                Item(icon = TablerIcons.Save, text = label, onClick = { convert(target) })
             }
         } else {
-            showAds?.let { Item(icon = Icons.Default.Visibility, text = R.string.show_blocked_image, onClick = it) }
-            Item(icon = Icons.Default.Refresh, text = R.string.refresh, onClick = retry)
-            Item(icon = Icons.Default.Visibility, text = R.string.view_original, onClick = retryOrigin)
-            Item(icon = Icons.Default.Share, text = R.string.action_share, onClick = share)
-            Item(icon = Icons.Default.FileCopy, text = R.string.action_copy, onClick = copy)
-            Item(icon = Icons.Default.Save, text = R.string.action_save, onClick = save)
-            Item(icon = Icons.Default.Save, text = R.string.action_save_to, onClick = saveTo)
-            uploadTo?.let { Item(icon = Icons.Default.Save, text = R.string.transfer_upload_action, onClick = it) }
+            showAds?.let { Item(icon = TablerIcons.Visibility, text = R.string.show_blocked_image, onClick = it) }
+            Item(icon = TablerIcons.Refresh, text = R.string.refresh, onClick = retry)
+            Item(icon = TablerIcons.Visibility, text = R.string.view_original, onClick = retryOrigin)
+            Item(icon = TablerIcons.Share, text = R.string.action_share, onClick = share)
+            Item(icon = TablerIcons.FileCopy, text = R.string.action_copy, onClick = copy)
+            Item(icon = TablerIcons.Save, text = R.string.action_save, onClick = save)
+            Item(icon = TablerIcons.Save, text = R.string.action_save_to, onClick = saveTo)
             if (convert != null) {
-                Item(icon = Icons.Default.Save, text = R.string.convert_to, onClick = { pickingConvert = true }, close = false)
+                Item(icon = TablerIcons.Save, text = R.string.convert_to, onClick = { pickingConvert = true }, close = false)
             }
         }
     }

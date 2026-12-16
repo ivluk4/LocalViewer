@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.reader
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -13,11 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -333,13 +329,13 @@ private fun GallerySortingChoice() {
             Text(text = selectedLabel, modifier = Modifier.weight(1f))
             if (mode.hasDirection) {
                 Icon(
-                    imageVector = if (ascending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                    imageVector = if (ascending) TablerIcons.ArrowUpward else TablerIcons.ArrowDownward,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
             }
             Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
+                imageVector = TablerIcons.KeyboardArrowDown,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )
@@ -364,9 +360,9 @@ private fun GallerySortingChoice() {
                                 if (selected) {
                                     Icon(
                                         imageVector = when {
-                                            option.hasDirection && ascending -> Icons.Default.ArrowUpward
-                                            option.hasDirection -> Icons.Default.ArrowDownward
-                                            else -> Icons.Default.Check
+                                            option.hasDirection && ascending -> TablerIcons.ArrowUpward
+                                            option.hasDirection -> TablerIcons.ArrowDownward
+                                            else -> TablerIcons.Check
                                         },
                                         contentDescription = null,
                                     )

@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -7,14 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -373,7 +366,7 @@ internal fun BrowseViewModeMenu(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            val icon = if (useGrid) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList
+            val icon = if (useGrid) TablerIcons.GridView else TablerIcons.ViewList
             Icon(
                 imageVector = icon,
                 contentDescription = stringResource(R.string.browse_view_mode),
@@ -594,7 +587,7 @@ private fun SortMenuItem(
         ) {
             if (selected) {
                 Icon(
-                    imageVector = if (ascending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                    imageVector = if (ascending) TablerIcons.ArrowUpward else TablerIcons.ArrowDownward,
                     contentDescription = null,
                 )
             }
@@ -621,9 +614,9 @@ private fun MenuMarkSlot(mark: ModeMark) {
     ) {
         val icon = when (mark) {
             ModeMark.None -> return@Box
-            ModeMark.Tick -> Icons.Default.Check
-            ModeMark.OpenLock -> Icons.Default.LockOpen
-            ModeMark.Lock -> Icons.Default.Lock
+            ModeMark.Tick -> TablerIcons.Check
+            ModeMark.OpenLock -> TablerIcons.LockOpen
+            ModeMark.Lock -> TablerIcons.Lock
         }
         Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
     }

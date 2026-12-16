@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,13 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -97,7 +91,7 @@ fun LocalSourceAccessDialog(
                         .padding(top = 10.dp),
                 ) {
                     SourceAccessOption(
-                        icon = Icons.Default.FolderOpen,
+                        icon = TablerIcons.FolderOpen,
                         title = stringResource(R.string.source_access_folder_media),
                         summary = stringResource(R.string.source_access_folder_media_summary),
                         onClick = {
@@ -106,7 +100,7 @@ fun LocalSourceAccessDialog(
                         },
                     )
                     SourceAccessOption(
-                        icon = Icons.Default.Inventory2,
+                        icon = TablerIcons.Inventory2,
                         title = stringResource(R.string.source_access_folder_files),
                         summary = stringResource(R.string.source_access_folder_files_summary),
                         onClick = {
@@ -115,7 +109,7 @@ fun LocalSourceAccessDialog(
                         },
                     )
                     SourceAccessOption(
-                        icon = Icons.Default.PermMedia,
+                        icon = TablerIcons.PermMedia,
                         title = stringResource(R.string.source_access_device_media),
                         summary = stringResource(R.string.source_access_device_media_summary),
                         onClick = {
@@ -174,7 +168,7 @@ fun AddMediaSourceDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 ) {
                     SourceAccessOption(
-                        icon = Icons.Default.Lan,
+                        icon = TablerIcons.Lan,
                         title = stringResource(R.string.network_add_smb),
                         onClick = {
                             onDismiss()
@@ -182,7 +176,7 @@ fun AddMediaSourceDialog(
                         },
                     )
                     SourceAccessOption(
-                        icon = Icons.Default.Cloud,
+                        icon = TablerIcons.Cloud,
                         title = stringResource(R.string.webdav_add),
                         onClick = {
                             onDismiss()
@@ -190,7 +184,7 @@ fun AddMediaSourceDialog(
                         },
                     )
                     SourceAccessOption(
-                        icon = Icons.Default.PermMedia,
+                        icon = TablerIcons.PermMedia,
                         title = stringResource(R.string.add_device_media),
                         summary = stringResource(R.string.source_access_device_media_summary),
                         onClick = {
@@ -199,7 +193,7 @@ fun AddMediaSourceDialog(
                         },
                     )
                     SourceAccessOption(
-                        icon = Icons.Default.MusicNote,
+                        icon = TablerIcons.MusicNote,
                         title = stringResource(R.string.add_device_music),
                         summary = stringResource(R.string.source_access_device_music_summary),
                         onClick = {
@@ -208,7 +202,7 @@ fun AddMediaSourceDialog(
                         },
                     )
                     SourceAccessOption(
-                        icon = Icons.Default.FolderOpen,
+                        icon = TablerIcons.FolderOpen,
                         title = stringResource(R.string.source_access_folder_media),
                         summary = stringResource(R.string.source_access_folder_media_summary),
                         onClick = {
@@ -217,7 +211,7 @@ fun AddMediaSourceDialog(
                         },
                     )
                     SourceAccessOption(
-                        icon = Icons.Default.Inventory2,
+                        icon = TablerIcons.Inventory2,
                         title = stringResource(R.string.source_access_folder_files),
                         summary = stringResource(R.string.source_access_folder_files_summary),
                         onClick = {

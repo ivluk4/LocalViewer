@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.setting
 
 import android.content.pm.ActivityInfo
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.ehviewer.core.i18n.R
 import com.ehviewer.core.ui.icons.EhIcons
@@ -14,7 +15,7 @@ enum class OrientationType(
     override val prefValue: Int,
     val flag: Int,
     override val stringRes: Int,
-    override val icon: ImageVector,
+    private val rawIcon: ImageVector,
 ) : PreferenceType {
     DEFAULT(0, ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, R.string.label_default, EhIcons.Reader.ScreenRotation),
     FREE(1, ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, R.string.rotation_free, EhIcons.Reader.ScreenRotation),
@@ -24,6 +25,9 @@ enum class OrientationType(
     LOCKED_LANDSCAPE(5, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, R.string.rotation_force_landscape, EhIcons.Reader.LandscapeLocked),
     REVERSE_PORTRAIT(6, ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT, R.string.rotation_reverse_portrait, EhIcons.Reader.Portrait),
     ;
+
+    @Composable
+    override fun icon(): ImageVector = rawIcon
 
     companion object {
         fun fromPreference(preference: Int): OrientationType = entries.find { it.prefValue == preference } ?: DEFAULT

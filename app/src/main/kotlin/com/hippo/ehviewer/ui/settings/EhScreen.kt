@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -112,14 +111,6 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                 title = stringResource(R.string.settings_folder_only_captions),
                 state = Settings.folderOnlyCaptions.asMutableState(),
             )
-            SwitchPreference(
-                title = stringResource(id = R.string.browse_folder_thumbs),
-                state = Settings.browseFolderThumbs.asMutableState(),
-            )
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_video_folder_cover),
-                state = Settings.videoFolderCover.asMutableState(),
-            )
             @Composable
             fun CaptionOverflowPreference(title: Int, state: androidx.compose.runtime.MutableState<Int>) {
                 SimpleMenuPreferenceInt(
@@ -131,23 +122,6 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                 )
             }
             CaptionOverflowPreference(R.string.settings_folder_overflow_menu, Settings.folderOverflowMenu.asMutableState())
-            val alwaysExitToDir = Settings.alwaysExitToDir.asMutableState()
-            val sidePanelDirBackToUpper = Settings.sidePanelDirBackToUpper.asMutableState()
-            SwitchPreference(
-                title = stringResource(id = R.string.settings_general_back_to_upper_dir),
-                state = alwaysExitToDir,
-            )
-            AnimatedVisibility(visible = !alwaysExitToDir.value) {
-                SwitchPreference(
-                    title = stringResource(id = R.string.settings_general_side_panel_dir_back_to_upper),
-                    state = sidePanelDirBackToUpper,
-                )
-            }
-            LaunchedEffect(alwaysExitToDir.value) {
-                if (alwaysExitToDir.value && !sidePanelDirBackToUpper.value) {
-                    sidePanelDirBackToUpper.value = true
-                }
-            }
             SwitchPreference(
                 title = stringResource(id = R.string.settings_network_folder_index_cache),
                 state = Settings.networkFolderIndexCache.asMutableState(),
@@ -162,19 +136,15 @@ fun AnimatedVisibilityScope.EhScreen(navigator: DestinationsNavigator) = Screen(
                 title = stringResource(id = R.string.settings_use_media3_player),
                 state = useMedia3Player,
             )
-            Media3FrameGrabPreference()
             AnimatedVisibility(visible = useMedia3Player.value) {
-                SwitchPreference(
-                    title = stringResource(id = R.string.settings_media3_skip_unsupported_formats),
-                    state = Settings.media3SkipUnsupportedFormats.asMutableState(),
-                )
+                Column {
+                    Media3FrameGrabPreference()
+                    SwitchPreference(
+                        title = stringResource(id = R.string.settings_media3_skip_unsupported_formats),
+                        state = Settings.media3SkipUnsupportedFormats.asMutableState(),
+                    )
+                }
             }
-            SimpleMenuPreferenceInt(
-                title = stringResource(id = R.string.settings_video_scroll_to_next),
-                entry = com.hippo.ehviewer.R.array.video_scroll_to_next_entries,
-                entryValueRes = com.hippo.ehviewer.R.array.video_scroll_to_next_values,
-                state = Settings.videoScrollToNext.asMutableState(),
-            )
             SwitchPreference(
                 title = stringResource(id = R.string.settings_media3_swap_level_gestures),
                 state = Settings.media3SwapLevelGestures.asMutableState(),

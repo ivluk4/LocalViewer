@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -36,8 +37,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -335,7 +334,7 @@ fun SearchBarScreen(
                                         shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
-                                            Icons.Default.Close,
+                                            TablerIcons.Close,
                                             contentDescription = stringResource(R.string.clear_all),
                                         )
                                     }

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.setting
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 
 interface PreferenceType {
@@ -9,5 +10,6 @@ interface PreferenceType {
     @get:StringRes
     val stringRes: Int
 
-    val icon: ImageVector
+    @Composable
+    fun icon(): ImageVector
 }

@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.reader
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
@@ -25,9 +26,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
-import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -115,7 +113,6 @@ import com.hippo.ehviewer.ui.destinations.ReaderScreenDestination
 import com.hippo.ehviewer.ui.main.GalleryGridDefaults
 import com.hippo.ehviewer.ui.main.UploadTransfers
 import com.hippo.ehviewer.ui.main.browseCoverThumbIdentity
-import com.hippo.ehviewer.ui.screen.LocalExplorerPanel
 import com.hippo.ehviewer.ui.theme.EhTheme
 import com.hippo.ehviewer.ui.theme.SOLARIZED_DARK_BACKGROUND
 import com.hippo.ehviewer.ui.theme.SOLARIZED_LIGHT_BACKGROUND
@@ -413,7 +410,6 @@ fun AnimatedVisibilityScope.ReaderScreen(args: ReaderScreenArgs, navigator: Dest
 @Composable
 context(activity: MainActivity, _: SnackbarHostState, _: DialogState, _: CoroutineScope, nav: DestinationsNavigator)
 fun ReaderScreen(pageLoader: ReaderSession, info: BaseGalleryInfo?, args: ReaderScreenArgs) {
-    val explorer = LocalExplorerPanel.current
     LaunchedEffect(Unit) {
         val orientation = activity.requestedOrientation
         Settings.orientationMode.valueFlow()
@@ -1075,19 +1071,6 @@ fun ReaderScreen(pageLoader: ReaderSession, info: BaseGalleryInfo?, args: Reader
                                 copy = { launchIO { with(pageLoader) { copy(page) } } },
                                 save = { launchIO { with(pageLoader) { save(page) } } },
                                 saveTo = { launchIO { with(pageLoader) { saveTo(page) } } },
-                                uploadTo = pageLoader.uploadSource(page.index)?.let { source ->
-                                    val title = pageLoader.sourceLeafName(page.index) ?: source.path.substringAfterLast('/')
-                                    val upload: () -> Unit = {
-                                        val file = TransferFile(source, title, directory = false, size = -1, mtime = 0)
-                                        val job = UploadTransfers.prepare(listOf(file))
-                                        if (job != null) {
-                                            UploadTransfers.recordUploadHistory(file)
-                                            UploadTransfers.chooseDestination(job, showPanelAfterSelection = false)
-                                            explorer.open()
-                                        }
-                                    }
-                                    upload
-                                },
                                 sourceName = pageLoader.sourceLeafName(page.index),
                                 convert = pageLoader.sourceLeafName(page.index)
                                     ?.takeIf { isStillExportFileName(it) }
@@ -1344,7 +1327,7 @@ fun ReaderScreen(pageLoader: ReaderSession, info: BaseGalleryInfo?, args: Reader
         ) {
             FloatingActionButton(onClick = { goFolder(next = true) }) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                    imageVector = TablerIcons.NavigateNext,
                     contentDescription = stringResource(R.string.go_to_next_gallery),
                 )
             }
@@ -1364,7 +1347,7 @@ fun ReaderScreen(pageLoader: ReaderSession, info: BaseGalleryInfo?, args: Reader
                 },
             ) {
                 Icon(
-                    imageVector = Icons.Default.VerticalAlignTop,
+                    imageVector = TablerIcons.VerticalAlignTop,
                     contentDescription = stringResource(R.string.go_to_first_page),
                 )
             }

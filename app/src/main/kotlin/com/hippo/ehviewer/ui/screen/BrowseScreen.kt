@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.content.ActivityNotFoundException
 import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -23,15 +24,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Lan
-import androidx.compose.material.icons.filled.SdCard
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,7 +81,6 @@ import com.hippo.ehviewer.library.matchUsbRoot
 import com.hippo.ehviewer.library.safFolderLabel
 import com.hippo.ehviewer.smb.SmbGateway
 import com.hippo.ehviewer.smb.SmbRepository
-import com.hippo.ehviewer.ui.ExplorerGestureEnabled
 import com.hippo.ehviewer.ui.Screen
 import com.hippo.ehviewer.ui.destinations.FolderBrowserScreenDestination
 import com.hippo.ehviewer.ui.destinations.LibrarySettingsScreenDestination
@@ -123,7 +114,6 @@ private const val URI_FLAGS = FLAG_GRANT_READ_URI_PERMISSION or FLAG_GRANT_WRITE
 @Destination<RootGraph>(start = true)
 @Composable
 fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Screen(navigator) {
-    ExplorerGestureEnabled(true)
     // Survive NavHost dispose/restore (enter a source → back).
     // collectAsState(initial=empty) remounted empty lists for one frame and
     // coerced LazyList scroll to top; VM-held state keeps last data + scroll.
@@ -455,42 +445,18 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                 // Only status-bar top; start/end are handled by the rail / content edge.
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                 colors = adaptiveTopAppBarColors(),
-                actions = {
-                    IconButton(
-                        onClick = { smbEditor = SmbEditorState() },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            Icons.Default.Lan,
-                            contentDescription = stringResource(R.string.network_add_smb),
-                        )
-                    }
-                    IconButton(
-                        onClick = { webDavEditor = WebDavEditorState() },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            Icons.Default.Cloud,
-                            contentDescription = stringResource(R.string.webdav_add),
-                        )
-                    }
-                    IconButton(
-                        onClick = { navigate(LibrarySettingsScreenDestination) },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = stringResource(R.string.browse_manage_sources),
-                        )
-                    }
-                },
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { padding ->
         val empty = smbSources.isEmpty() && webDavSources.isEmpty()
         val gridInset = 12.dp
-        if (gridView) {
+        if (empty) {
+            BrowseEmptyHint(
+                text = stringResource(R.string.browse_empty),
+                modifier = Modifier.padding(padding),
+            )
+        } else if (gridView) {
             FastScrollLazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 140.dp),
                 state = gridState,
@@ -512,7 +478,7 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                             title = source.displayName,
                             subtitle = smbSubtitle(source),
                             favorited = favorited,
-                            icon = { Icon(Icons.Default.Lan, contentDescription = null) },
+                            icon = { Icon(TablerIcons.Lan, contentDescription = null) },
                             onClick = { openSmb(source) },
                             onLongClick = {
                                 notifyFavoriteToggle(BrowseFavorites.toggleSmb(source.id))
@@ -525,7 +491,7 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                             title = source.displayName,
                             subtitle = webDavSubtitle(source),
                             favorited = favorited,
-                            icon = { Icon(Icons.Default.Cloud, contentDescription = null) },
+                            icon = { Icon(TablerIcons.Cloud, contentDescription = null) },
                             onClick = { openWebDav(source) },
                             onLongClick = {
                                 notifyFavoriteToggle(BrowseFavorites.toggleWebDav(source.id))
@@ -560,7 +526,7 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                                 },
                                 supportingContent = { Text(smbSubtitle(source)) },
                                 leadingContent = {
-                                    Icon(Icons.Default.Lan, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Icon(TablerIcons.Lan, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -580,7 +546,7 @@ fun AnimatedVisibilityScope.BrowseScreen(navigator: DestinationsNavigator) = Scr
                                 },
                                 supportingContent = { Text(webDavSubtitle(source)) },
                                 leadingContent = {
-                                    Icon(Icons.Default.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Icon(TablerIcons.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -638,9 +604,10 @@ private fun storageKindLabel(volume: UsbVolume): String = stringResource(
     },
 )
 
+@Composable
 internal fun storageKindIcon(volume: UsbVolume) = when (volume.kind) {
-    ExternalStorageKind.SdCard -> Icons.Default.SdCard
-    ExternalStorageKind.UsbDrive -> Icons.Default.Usb
+    ExternalStorageKind.SdCard -> TablerIcons.SdCard
+    ExternalStorageKind.UsbDrive -> TablerIcons.Usb
 }
 
 internal fun webDavSubtitle(source: com.ehviewer.core.database.model.WebDavSourceEntity): String = buildString {

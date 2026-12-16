@@ -1016,7 +1016,24 @@ class SeekPlayerView @JvmOverloads constructor(
                 if (e.actionMasked == MotionEvent.ACTION_UP &&
                     hypot(e.x - downX, e.y - downY) <= touchSlop
                 ) {
-                    onClosePlayer?.invoke()
+                    val current = player ?: return true
+                    val w = width.toFloat().coerceAtLeast(1f)
+                    when {
+                        e.x < w / 3f -> {
+                            val target = (current.currentPosition - 10_000L).coerceAtLeast(0L)
+                            current.seekTo(target)
+                            onPlayerMessage?.invoke("-10s")
+                        }
+                        e.x > w * 2f / 3f -> {
+                            val maxPos = if (current.duration > 0L) (current.duration - 1L).coerceAtLeast(0L) else Long.MAX_VALUE
+                            val target = (current.currentPosition + 10_000L).coerceAtMost(maxPos)
+                            current.seekTo(target)
+                            onPlayerMessage?.invoke("+10s")
+                        }
+                        else -> {
+                            current.playWhenReady = !current.playWhenReady
+                        }
+                    }
                 }
                 return true
             }

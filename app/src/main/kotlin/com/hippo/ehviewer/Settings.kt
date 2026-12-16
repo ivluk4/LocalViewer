@@ -133,17 +133,8 @@ object Settings : DataStorePreferences(null) {
      * When true, folder cells show a cover thumb from lazy-scan metadata (direct image,
      * else first image from ≤3 leaf peeks): folder-browser directories, history directory
      * pins, and folder favourites. Off = folder icon layout, and those cells do not
-     * resolve or fetch a thumb. Default on; also exposed under Settings → General.
+     * resolve or fetch a thumb.
      */
-    val browseFolderThumbs = boolPref("browse_folder_thumbs", true)
-
-    /**
-     * When true (default), folder rows may paint a stored platform-video cover.
-     * Listing still discovers and stores that cover path; off only skips thumb
-     * display / extract. Zip interiors never store a video cover.
-     * Settings → General.
-     */
-    val videoFolderCover = boolPref("video_folder_cover", true)
 
     /**
      * Persist completed SMB/WebDAV/local-folder lazy-scan listings, one JSON file per folder
@@ -199,8 +190,6 @@ object Settings : DataStorePreferences(null) {
      */
     val useMedia3PlayerForLocalFiles = boolPref("use_media3_player_for_local_files", true)
 
-    // Maximum video length in minutes for playlist swipes (-1 = always, 0 = off).
-    val videoScrollToNext = intPref("video_scroll_to_next_mode", -1)
     val media3SwapLevelGestures = boolPref("media3_swap_level_gestures", true)
 
     /**
@@ -640,8 +629,6 @@ object Settings : DataStorePreferences(null) {
     val archiveMetadata = boolPref("archive_metadata", true)
 
     // Privacy
-    val security = boolPref("require_unlock", false)
-    val securityDelay = intPref("require_unlock_delay", 0)
     val enabledSecurity = boolPref("enable_secure", false)
     val httpShareIpAccessControl = boolPref("http_share_ip_access_control", false)
     val httpShareAllowedIps = stringPref("http_share_allowed_ips", "")
@@ -689,33 +676,6 @@ object Settings : DataStorePreferences(null) {
 
     /** Each process start deletes device search keywords (library, history, and folders). */
     val clearSearchOnStartup = boolPref("privacy_clear_search_on_startup", false)
-
-    /**
-     * Back to upper directory when opening a folder from History / Library / Favourites / side panel.
-     * Applies to folder opens only (not photo-grid or reader opens).
-     * On: system back from an opened folder walks the parent browse path.
-     * Off (default): back returns to History/Library (or the prior stack), except
-     * History folder opens when [historyDirBackToUpper] is on, and side-panel folder
-     * opens when [sidePanelDirBackToUpper] is on.
-     * Turning this on also forces [historyDirBackToUpper] and [sidePanelDirBackToUpper]
-     * on (one-way follow).
-     */
-    val alwaysExitToDir = boolPref("always_exit_to_dir", false)
-
-    /**
-     * When [alwaysExitToDir] is off: folders opened from History still walk upper dirs
-     * on back (default on). Hidden in UI while [alwaysExitToDir] is on; enabling
-     * [alwaysExitToDir] turns this on and never auto-turns it off.
-     */
-    val historyDirBackToUpper = boolPref("history_dir_back_to_upper", true)
-
-    /**
-     * When [alwaysExitToDir] is off: folders opened from the explorer side panel walk
-     * upper dirs on back (default on), independent of the History or Library tab.
-     * Hidden in UI while [alwaysExitToDir] is on; enabling [alwaysExitToDir] turns
-     * this on and never auto-turns it off.
-     */
-    val sidePanelDirBackToUpper = boolPref("side_panel_dir_back_to_upper", false)
 
     /**
      * Library list pin: when true (default), recently opened galleries (HISTORY time)

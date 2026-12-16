@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.main
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
@@ -25,15 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
-import androidx.compose.material.icons.filled.FindReplace
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -81,7 +73,6 @@ import com.hippo.ehviewer.library.TransferLocation
 import com.hippo.ehviewer.library.humanizePathName
 import com.hippo.ehviewer.library.isMediaStoreRootUri
 import com.hippo.ehviewer.library.resolveRelative
-import com.hippo.ehviewer.ui.screen.LocalExplorerPanel
 import com.hippo.ehviewer.ui.screen.SourceAccessOption
 import com.hippo.ehviewer.ui.theme.snackbarActionButtonColors
 import com.hippo.ehviewer.ui.theme.snackbarActionContentColor
@@ -122,7 +113,6 @@ private fun transferSize(state: UploadState): String = "${FileUtils.humanReadabl
 
 @Composable
 internal fun UploadTransferBars() {
-    val explorer = LocalExplorerPanel.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val jobs by UploadTransfers.jobs.collectAsState()
@@ -145,7 +135,6 @@ internal fun UploadTransferBars() {
                                         role = Role.Button,
                                         onClick = {
                                             UploadTransfers.chooseDestination(job)
-                                            explorer.open()
                                         },
                                         onLongClick = {
                                             val current = FolderSelectHost.current
@@ -294,9 +283,9 @@ private fun UploadConflictDialog(request: UploadConflict) {
                         if (option == TransferConflictPolicy.Replace && !deletionEnabled) continue
                         SourceAccessOption(
                             icon = when (option) {
-                                TransferConflictPolicy.Skip -> Icons.Default.SkipNext
-                                TransferConflictPolicy.Rename -> Icons.Default.DriveFileRenameOutline
-                                TransferConflictPolicy.Replace -> Icons.Default.FindReplace
+                                TransferConflictPolicy.Skip -> TablerIcons.SkipNext
+                                TransferConflictPolicy.Rename -> TablerIcons.DriveFileRenameOutline
+                                TransferConflictPolicy.Replace -> TablerIcons.FindReplace
                             },
                             title = stringResource(
                                 when (option) {
@@ -333,7 +322,6 @@ private fun UploadConflictDialog(request: UploadConflict) {
 private fun FileTransferPanel(job: UploadJob) {
     val state by job.state.collectAsState()
     val deletionEnabled = false
-    val explorer = LocalExplorerPanel.current
     var menu by remember(job.id) { mutableStateOf(false) }
     TaskStyledDialog(onDismiss = { UploadTransfers.panelId = null }) { tablet ->
         val headerStyle = if (tablet) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium
@@ -359,7 +347,7 @@ private fun FileTransferPanel(job: UploadJob) {
                 )
                 Box {
                     Icon(
-                        Icons.Default.MoreVert,
+                        TablerIcons.MoreVert,
                         contentDescription = stringResource(R.string.browse_item_more),
                         modifier = Modifier.padding(8.dp).size(headerIconSize).clickable(
                             interactionSource = overflowPress,
@@ -373,7 +361,7 @@ private fun FileTransferPanel(job: UploadJob) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.browse_run_in_parallel)) },
                                 enabled = !state.active,
-                                trailingIcon = { if (state.parallel) Icon(Icons.Default.Check, null) },
+                                trailingIcon = { if (state.parallel) Icon(TablerIcons.Check, null) },
                                 onClick = {
                                     UploadTransfers.toggleParallel(job)
                                     menu = false
@@ -382,7 +370,7 @@ private fun FileTransferPanel(job: UploadJob) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.transfer_smb_multiplex)) },
                                 enabled = state.parallel && !state.active,
-                                trailingIcon = { if (state.smbMultiplex) Icon(Icons.Default.Check, null) },
+                                trailingIcon = { if (state.smbMultiplex) Icon(TablerIcons.Check, null) },
                                 onClick = {
                                     UploadTransfers.toggleSmbMultiplex(job)
                                     menu = false
@@ -390,7 +378,7 @@ private fun FileTransferPanel(job: UploadJob) {
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.transfer_auto_start)) },
-                                trailingIcon = { if (state.autoStart) Icon(Icons.Default.Check, null) },
+                                trailingIcon = { if (state.autoStart) Icon(TablerIcons.Check, null) },
                                 onClick = {
                                     UploadTransfers.toggleAutoStart(job)
                                     menu = false
@@ -399,7 +387,7 @@ private fun FileTransferPanel(job: UploadJob) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.transfer_conflict_dialog)) },
                                 enabled = state.settingsEditable,
-                                trailingIcon = { if (state.conflictDialog) Icon(Icons.Default.Check, null) },
+                                trailingIcon = { if (state.conflictDialog) Icon(TablerIcons.Check, null) },
                                 onClick = {
                                     UploadTransfers.toggleConflictDialog(job)
                                     menu = false
@@ -421,7 +409,7 @@ private fun FileTransferPanel(job: UploadJob) {
                                             )
                                         },
                                         enabled = state.settingsEditable,
-                                        trailingIcon = { if (state.conflictPolicy.allowed(deletionEnabled) == policy) Icon(Icons.Default.Check, null) },
+                                        trailingIcon = { if (state.conflictPolicy.allowed(deletionEnabled) == policy) Icon(TablerIcons.Check, null) },
                                         onClick = {
                                             UploadTransfers.setConflictPolicy(job, policy)
                                             menu = false
@@ -432,7 +420,7 @@ private fun FileTransferPanel(job: UploadJob) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.transfer_preserve_date)) },
                                 enabled = state.settingsEditable,
-                                trailingIcon = { if (state.preserveDate) Icon(Icons.Default.Check, null) },
+                                trailingIcon = { if (state.preserveDate) Icon(TablerIcons.Check, null) },
                                 onClick = {
                                     UploadTransfers.togglePreserveDate(job)
                                     menu = false
@@ -441,7 +429,7 @@ private fun FileTransferPanel(job: UploadJob) {
                         }
                         DropdownMenuItem(
                             text = { Text(stringResource(if (job.deleting) R.string.browse_auto_finish_deletion else R.string.browse_auto_finish)) },
-                            trailingIcon = { if (state.autoFinish) Icon(Icons.Default.Check, null) },
+                            trailingIcon = { if (state.autoFinish) Icon(TablerIcons.Check, null) },
                             onClick = {
                                 UploadTransfers.toggleAutoFinish(job)
                                 menu = false
@@ -449,7 +437,7 @@ private fun FileTransferPanel(job: UploadJob) {
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.browse_run_in_background)) },
-                            trailingIcon = { if (state.background) Icon(Icons.Default.Check, null) },
+                            trailingIcon = { if (state.background) Icon(TablerIcons.Check, null) },
                             onClick = {
                                 UploadTransfers.toggleBackground(job)
                                 menu = false
@@ -487,12 +475,12 @@ private fun FileTransferPanel(job: UploadJob) {
                             UploadFileStatus.Skipped -> stringResource(R.string.transfer_skipped)
                             UploadFileStatus.Failed -> stringResource(R.string.browse_task_failed)
                         },
-                        icon = if (row.file.directory) Icons.Default.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
+                        icon = if (row.file.directory) TablerIcons.Folder else TablerIcons.InsertDriveFile,
                         trailing = {
                             if (state.editable) {
                                 TaskRowAction(
                                     onClick = { UploadTransfers.remove(job, row.file.relative) },
-                                    icon = Icons.Default.Close,
+                                    icon = TablerIcons.Close,
                                     contentDescription = stringResource(R.string.transfer_remove),
                                     tablet = tablet,
                                 )
@@ -512,7 +500,6 @@ private fun FileTransferPanel(job: UploadJob) {
                     if (!job.deleting) {
                         TextButton(onClick = {
                             UploadTransfers.chooseDestination(job)
-                            explorer.open()
                         }) { Text(stringResource(R.string.transfer_destination)) }
                     }
                     TextButton(onClick = { UploadTransfers.start(job) }, enabled = (job.deleting || state.destination != null) && state.rows.isNotEmpty()) { Text(stringResource(if (job.deleting) job.actionLabel else R.string.transfer_start)) }

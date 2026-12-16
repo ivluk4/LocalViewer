@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.reader
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Brightness5
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -282,7 +281,7 @@ internal fun CustomBrightnessSetting(customBrightness: MutableState<Boolean>, br
     )
     AnimatedVisibility(visible = customBrightness.value) {
         SliderChoice(
-            startSlot = { Icon(imageVector = Icons.Default.Brightness5, contentDescription = null) },
+            startSlot = { Icon(imageVector = TablerIcons.Brightness5, contentDescription = null) },
             endSlot = { RollingNumber(number = brightness.value, length = 3) },
             range = -75..100,
             field = brightness,

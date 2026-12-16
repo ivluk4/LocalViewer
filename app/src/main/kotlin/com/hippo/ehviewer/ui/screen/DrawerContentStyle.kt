@@ -1,12 +1,10 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -78,7 +76,7 @@ fun FolderSelectNavIcon(selecting: Boolean) {
     ) { close -> if (close) 1f else 0f }
     Box(contentAlignment = Alignment.Center) {
         Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
+            TablerIcons.ArrowBack,
             contentDescription = null,
             modifier = Modifier.graphicsLayer {
                 alpha = 1f - closeAlpha
@@ -86,7 +84,7 @@ fun FolderSelectNavIcon(selecting: Boolean) {
             },
         )
         Icon(
-            Icons.Default.Close,
+            TablerIcons.Close,
             contentDescription = null,
             modifier = Modifier.graphicsLayer {
                 alpha = closeAlpha

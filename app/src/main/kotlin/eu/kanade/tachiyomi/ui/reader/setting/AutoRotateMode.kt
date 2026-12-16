@@ -1,12 +1,10 @@
 package eu.kanade.tachiyomi.ui.reader.setting
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.RotateLeft
-import androidx.compose.material.icons.automirrored.filled.RotateRight
-import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.ehviewer.core.i18n.R
+import com.hippo.ehviewer.ui.icons.TablerIcons
 
 /**
  * Fit-rotate when image orientation ≠ screen: off / 90° CW / 90° CCW.
@@ -15,12 +13,18 @@ import com.ehviewer.core.i18n.R
 enum class AutoRotateMode(
     override val prefValue: Int,
     override val stringRes: Int,
-    override val icon: ImageVector,
 ) : PreferenceType {
-    OFF(0, R.string.pref_auto_rotate_off, Icons.Default.ScreenRotation),
-    CW(1, R.string.pref_auto_rotate_cw, Icons.AutoMirrored.Filled.RotateRight),
-    CCW(2, R.string.pref_auto_rotate_ccw, Icons.AutoMirrored.Filled.RotateLeft),
+    OFF(0, R.string.pref_auto_rotate_off),
+    CW(1, R.string.pref_auto_rotate_cw),
+    CCW(2, R.string.pref_auto_rotate_ccw),
     ;
+
+    @Composable
+    override fun icon(): ImageVector = when (this) {
+        OFF -> TablerIcons.ScreenRotation
+        CW -> TablerIcons.RotateRight
+        CCW -> TablerIcons.RotateLeft
+    }
 
     val enabled: Boolean get() = this != OFF
     val clockwise: Boolean get() = this == CW

@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.screen
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.fadeIn
@@ -19,11 +20,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -137,7 +133,6 @@ import com.hippo.ehviewer.smb.SmbPasswordStore
 import com.hippo.ehviewer.smb.SmbRepository
 import com.hippo.ehviewer.smb.smbReconnectProbeDelayMs
 import com.hippo.ehviewer.ui.DrawerHandle
-import com.hippo.ehviewer.ui.ExplorerGestureEnabled
 import com.hippo.ehviewer.ui.LocalShowNavShortcutFab
 import com.hippo.ehviewer.ui.OpenFileExternally
 import com.hippo.ehviewer.ui.OpenPdfExternally
@@ -302,7 +297,7 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
     }
     val photoGridDir = photoGridOverlay?.dir
     val showGalleryPages by Settings.showGalleryPages.collectAsState()
-    val browseFolderThumbs by Settings.browseFolderThumbs.collectAsState()
+    val browseFolderThumbs = false
     val browseZipAsDir by Settings.browseZipAsDir.collectAsState()
     val photoGridMode by Settings.photoGridMode.collectAsState()
     val networkFolderIndexCacheEnabled by Settings.networkFolderIndexCache.collectAsState()
@@ -427,7 +422,6 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
         }
     }
     val search = rememberBrowseFolderSearchState()
-    ExplorerGestureEnabled(true)
     val searchFolderKey = BrowseSession.smbFolderSearchKey(sourceId, relativeDir)
     var searchHits by remember(searchFolderKey) {
         mutableStateOf(BrowseSession.peekFolderSearchHits<BrowseEntryRemote>(searchFolderKey))
@@ -1727,6 +1721,15 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                     mimeType = mimeTypeForFileName(actualName),
                     playlistRemoteFiles = entries
                         .filterIsInstance<BrowseEntryRemote.VideoFile>()
+                        .sortedForBrowseFolderUi(
+                            BrowseSortMode.fromPref(Settings.browseSortMode.value),
+                            Settings.browseSortAscending.value,
+                            nameOf = { it.name },
+                            dateOf = { it.lastModifiedMs },
+                            sizeOf = { it.size },
+                            virtualOnTop = Settings.browseVirtualGalleryOnTop.value,
+                            isVirtual = { it.virtual },
+                        )
                         .map { SmbGateway.joinRelativePath(relativeDir, it.fileName) },
                 )
             } catch (e: Throwable) {
@@ -2661,7 +2664,7 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                             },
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null)
+                            Icon(TablerIcons.Refresh, contentDescription = null)
                         }
                     },
                     scrollBehavior = scrollBehavior,
@@ -2679,21 +2682,21 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                         fromHistory -> ExtendedFloatingActionButton(
                             onClick = { jumpBackToOrigin() },
                             icon = {
-                                Icon(Icons.Default.History, contentDescription = null)
+                                Icon(TablerIcons.History, contentDescription = null)
                             },
                             text = { Text(stringResource(R.string.back_to_history)) },
                         )
                         fromLibrary || fromSidePanel -> ExtendedFloatingActionButton(
                             onClick = { jumpBackToOrigin() },
                             icon = {
-                                Icon(Icons.AutoMirrored.Filled.LibraryBooks, contentDescription = null)
+                                Icon(TablerIcons.LibraryBooks, contentDescription = null)
                             },
                             text = { Text(stringResource(R.string.back_to_library)) },
                         )
                         else -> ExtendedFloatingActionButton(
                             onClick = { jumpBackToOrigin() },
                             icon = {
-                                Icon(Icons.Default.Explore, contentDescription = null)
+                                Icon(TablerIcons.Explore, contentDescription = null)
                             },
                             text = { Text(stringResource(R.string.back_to_browse)) },
                         )
@@ -2965,8 +2968,8 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                                             openRemoteFolderInNewTab(entry.relativeName, switchTo = true)
                                         },
                                         showFavoriteStar = isDirFavorite(entry.relativeName),
-                                        cover = dirCoverFor(entry),
-                                        showFolderThumb = browseFolderThumbs,
+                                        cover = null,
+                                        showFolderThumb = false,
                                         thumbRetryKey = refreshToken,
                                         allowRemoteFetch = allowRemoteThumbs,
                                         overflow = dirOverflow(
@@ -2985,8 +2988,8 @@ fun AnimatedVisibilityScope.SmbBrowserScreen(
                                         onLongClick = {
                                             openRemoteFolderInNewTab(entry.relativeName, switchTo = true)
                                         },
-                                        cover = dirCoverFor(entry),
-                                        showFolderThumb = browseFolderThumbs,
+                                        cover = null,
+                                        showFolderThumb = false,
                                         thumbRetryKey = refreshToken,
                                         allowRemoteFetch = allowRemoteThumbs,
                                         lastModifiedMs = entry.lastModifiedMs,

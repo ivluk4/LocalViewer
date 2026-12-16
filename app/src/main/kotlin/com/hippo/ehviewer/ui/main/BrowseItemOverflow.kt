@@ -1,13 +1,12 @@
 package com.hippo.ehviewer.ui.main
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -47,7 +46,6 @@ import com.hippo.ehviewer.shortcuts.FolderHomeShortcut
 import com.hippo.ehviewer.shortcuts.FolderShortcutTarget
 import com.hippo.ehviewer.ui.LocalSnackBarHostState
 import com.hippo.ehviewer.ui.OpenFileExternally
-import com.hippo.ehviewer.ui.screen.LocalExplorerPanel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -164,7 +162,6 @@ fun BrowseItemOverflowButton(
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackBarHostState.current
     val saveTransfer = rememberSaveToTransferPicker()
-    val explorer = LocalExplorerPanel.current
     val galleryConvert = galleryConversionRoot(actions)
     val resolvedGallery = resolvedGalleryConversion(actions)
     val canConvert = galleryConvert != null || resolvedGallery || (actions.onConvert != null && actions.convertStill != null)
@@ -180,43 +177,6 @@ fun BrowseItemOverflowButton(
             MaterialTheme.typography.titleMedium
         }
         style.fontSize.toDp() * 1.3f
-    }
-    fun beginUpload(saveQuick: Boolean) {
-        expanded = false
-        actions.recordOpen?.invoke()
-        scope.launch {
-            val file = try {
-                withIOContext {
-                    actions.resolveUpload?.invoke() ?: actions.uploadSource?.let { source ->
-                        com.hippo.ehviewer.library.TransferFile(
-                            source,
-                            actions.selectTitle ?: "Upload",
-                            actions.selectFolder,
-                            actions.listLine?.sizeBytes ?: -1L,
-                            actions.listLine?.lastModifiedMs ?: 0L,
-                        )
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                logcat("FileTransfer", e)
-                null
-            }
-            if (file == null) {
-                snackbar.showSnackbar(context.getString(R.string.history_unavailable))
-                return@launch
-            }
-            if (saveQuick) {
-                UploadTransfers.chooseSavedUploadDestination(file, gallery = actions.kind == BrowseOverflowKind.Gallery && actions.onPhotoGrid != null)
-            } else {
-                val files = collectTransferFilesForAction(listOf(file to (actions.kind == BrowseOverflowKind.Gallery && actions.onPhotoGrid != null)), snackbar, context, GalleryFileAction.Upload) ?: return@launch
-                val job = UploadTransfers.prepare(files) ?: return@launch
-                if (actions.uploadSource != null) UploadTransfers.recordUploadHistory(file)
-                UploadTransfers.chooseDestination(job)
-            }
-            explorer.open()
-        }
     }
     Box(modifier) {
         val interactionSource = remember { MutableInteractionSource() }
@@ -255,7 +215,7 @@ fun BrowseItemOverflowButton(
             triggerContent(triggerModifier)
         } else {
             Icon(
-                imageVector = Icons.Default.MoreVert,
+                imageVector = TablerIcons.MoreVert,
                 contentDescription = more,
                 modifier = Modifier.size(iconSize).then(triggerModifier),
                 tint = iconTint,
@@ -474,18 +434,6 @@ fun BrowseItemOverflowButton(
                     }
                 },
             )
-            if (actions.onOpenInNewTab != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browse_open_in_new_tab)) },
-                    onClick = { run(actions.onOpenInNewTab) },
-                )
-            }
-            if (actions.onSaveToPaths != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.browse_save_to_paths)) },
-                    onClick = { run(actions.onSaveToPaths) },
-                )
-            }
             if (actions.onShare != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.share)) },

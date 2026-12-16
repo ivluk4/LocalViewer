@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.ui.settings
 
+import com.hippo.ehviewer.ui.icons.TablerIcons
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,13 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Adb
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -68,37 +62,37 @@ fun AnimatedVisibilityScope.SettingsScreen(navigator: DestinationsNavigator) = S
                 .verticalScroll(rememberScrollState()),
         ) {
             PreferenceHeader(
-                icon = Icons.Default.Settings,
+                icon = TablerIcons.Settings,
                 title = R.string.settings_general,
                 childRoute = EhScreenDestination,
                 navigator = navigator,
             )
             PreferenceHeader(
-                icon = Icons.Default.Folder,
+                icon = TablerIcons.Folder,
                 title = R.string.browse_manage_sources_short,
                 childRoute = LibrarySettingsScreenDestination,
                 navigator = navigator,
             )
             PreferenceHeader(
-                icon = Icons.Default.Security,
+                icon = TablerIcons.Security,
                 title = R.string.settings_privacy,
                 childRoute = PrivacyScreenDestination,
                 navigator = navigator,
             )
             PreferenceHeader(
-                icon = Icons.Default.Download,
+                icon = TablerIcons.Download,
                 title = R.string.settings_download,
                 childRoute = DownloadScreenDestination,
                 navigator = navigator,
             )
             PreferenceHeader(
-                icon = Icons.Default.Adb,
+                icon = TablerIcons.Adb,
                 title = R.string.settings_advanced,
                 childRoute = AdvancedScreenDestination,
                 navigator = navigator,
             )
             PreferenceHeader(
-                icon = Icons.Default.Info,
+                icon = TablerIcons.Info,
                 title = R.string.settings_about,
                 childRoute = AboutScreenDestination,
                 navigator = navigator,

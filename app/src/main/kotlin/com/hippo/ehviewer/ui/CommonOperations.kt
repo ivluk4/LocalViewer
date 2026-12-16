@@ -147,12 +147,7 @@ fun walkUpperDirsForBrowseOpen(
     fromHistory: Boolean,
     fromLibrary: Boolean = false,
     sidePanelOpen: Boolean = false,
-): Boolean {
-    if (Settings.alwaysExitToDir.value) return true
-    if (sidePanelOpen) return Settings.sidePanelDirBackToUpper.value
-    if (fromHistory && Settings.historyDirBackToUpper.value) return true
-    return false
-}
+): Boolean = true
 
 /** First back leaves the browser when this open is a leaf pin from a list or the side panel. */
 private fun leaveBrowserOnBack(
